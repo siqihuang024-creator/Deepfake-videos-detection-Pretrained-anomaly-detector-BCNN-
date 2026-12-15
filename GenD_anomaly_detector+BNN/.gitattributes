@@ -1,0 +1,2 @@
+# Preserve exact source bytes: provenance SHA256 values include original line endings.
+* -text

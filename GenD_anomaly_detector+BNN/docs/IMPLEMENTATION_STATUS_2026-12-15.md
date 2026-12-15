@@ -43,4 +43,6 @@
 
 本轮未运行真实数据训练、超参数搜索或封存测试；没有新 mAP 结果。旧实验、原作者 Stable 文件与 third_party/GenD 均不修改。
 
+Git 分发补充：项目 .gitattributes 禁止自动换行转换，以保持原始文件 SHA256 可核验。上游 .gitignore 忽略 config，因此首次提交需显式加入 third_party/GenD/config/datasets 下的 8 份原有文本划分表；它们不包含视频、图像或模型权重。
+
 分发说明：third_party/GenD 的 Python／配置／许可证保持原样；原始105文件哈希清单保留。上游示例数据/媒体及本实验不使用的 ForAda CLIP 压缩词表不纳入本项目 GitHub 目录，详见 third_party/GenD_PROVENANCE.json 的 publication_exclusions；GenD PE 提取不依赖这些文件。
