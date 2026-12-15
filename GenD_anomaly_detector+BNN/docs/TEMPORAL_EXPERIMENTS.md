@@ -2,6 +2,8 @@
 
 # 时序对照：CelebDF微调GenD + Bayesian head
 
+> 用户后续决定：新主配置的头为FC1后Dropout，并采用训练后人工统一阈值的验证accuracy选模，见[PAPER_ALIGNMENT_UPDATE](PAPER_ALIGNMENT_UPDATE_2026-12-15.md)。本文旧的FC1前Dropout及ELBO选模描述是历史设计；数值*_ln_pilot仍显式保留为diagnostic，不能作为新正式组。
+
 2026-12-15：优先实验为逐帧视频均分/投票，本文描述后续时序对照；更新见 [实施状态](IMPLEMENTATION_STATUS_2026-12-15.md)。
 
 ## 三组实验

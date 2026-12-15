@@ -35,7 +35,7 @@
   "pending": [
     "full-video/multiface preprocessing",
     "formal balanced training manifests",
-    "remote Pyro and CUDA validation",
+    "real BNN CUDA SVI numerical validation",
     "real-feature numerical pilot",
     "hyperparameter search",
     "fixed-duration comparison manifests"
@@ -97,7 +97,7 @@
   "temporal_review": "docs/TEMPORAL_STABILITY_REVIEW_2026-12-15.md",
   "temporal_readiness": "Original configs remain; 3 new pilot candidates passed 200-step synthetic checks, not real training",
   "feature_preflight_document": "docs/GPU_FEATURE_PREFLIGHT_2026-12-15.md",
-  "feature_preflight_status": "source bundle prepared locally; remote deps and extraction not yet run",
+  "feature_preflight_status": "remote Pyro CPU SVI verified; CUDA raw extraction complete; downloaded hashes and geometry verified; zero BNN updates",
   "reviewed_pilot_metadata_check": {
     "videos": 48,
     "successful_windows": 47,
@@ -108,5 +108,31 @@
       "validation:fake": 736
     },
     "remote_crop_pixels_checked_locally": false
-  }
+  },
+  "feature_geometry_report": "protocols/real_feature_geometry_20261215.json",
+  "feature_geometry_document": "docs/REAL_FEATURE_GEOMETRY_2026-12-15.md",
+  "verification_snapshot_note": "The verification and files_sha256 entries retain the earlier preparation snapshot; later tests and geometry have separate reports.",
+  "current_method_document": "docs/L2_DIAGNOSTIC_NEXT_STEP_2026-12-15.md",
+  "current_method_report": "protocols/paper_alignment_20261215.json",
+  "latest_verification": {
+    "tests_run": 84,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "passed": true,
+    "device": "CPU",
+    "seconds": 50.93752098083496,
+    "real_dataset_training": false,
+    "final_test_read": false
+  },
+  "checkpoint_selection": "deferred manual threshold; validation accuracy gain >= .01",
+  "dropout_position": "after FC1",
+  "real_feature_diagnostic_updates_executed": true,
+  "formal_training_started": false,
+  "latest_real_feature_diagnostic": "protocols/real_feature_step_diagnostic_20261215.json",
+  "raw_feature_numerical_status": "CPU seeds42/43 failed on update2; temporary L2 controls finite20; no saved checkpoint or production change",
+  "input_adapter_feasibility_report": "protocols/input_adapter_feasibility_20261215.json",
+  "input_adapter_feasibility_status": "two adapters x two seeds finite1000; unchanged BNN; no formal adoption, saved model or detection evaluation",
+  "registered_l2_input_adapter": "protocols/l2_adapter_registration_20261215.json",
+  "next_remote_diagnostic": "scripts/run_l2_diagnostic.py; prepared, not executed"
 }

@@ -1,0 +1,39 @@
+{
+  "user_authorization": "Proceed with separately registered L2 input adaptation; unchanged frame BNN",
+  "core_sha256": {
+    "models.py": "4032cfc4b30e573c8ab27868d23f0d6ff4fd630ff2e30657773f4bd527041e89",
+    "engine.py": "46b4a62eacea93f86518f26e3b3f7d1b8f6c82a322738546d8203d3d412541b8"
+  },
+  "core_unchanged_from_paper_alignment": true,
+  "bnn_training_hyperparameters_unchanged": true,
+  "verification": {
+    "tests_run": 84,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "passed": true,
+    "device": "CPU",
+    "seconds": 50.93752098083496,
+    "real_dataset_training": false,
+    "final_test_read": false
+  },
+  "input_adapter_profile": "gend_frame_l2_v1",
+  "formal_manifest_guard_retained": true,
+  "temporal_models_not_approved_by_this_profile": true,
+  "diagnostic_frames": {
+    "train_real": 512,
+    "validation_real": 256,
+    "validation_fake": 736
+  },
+  "diagnostic_epochs": 50,
+  "diagnostic_updates": 50,
+  "selection": "deferred human threshold after reviewing ALL saved epochs",
+  "remote_training_executed": false,
+  "bundle": {
+    "path": "artifacts\\l2_bnn_diagnostic_20261215\\code.zip",
+    "sha256": "bb8e486aae7068d06dae57edb6e6654fc98e6ea7ca2c6753b956a1cb9f60c14a",
+    "source_files": 42
+  },
+  "cache_conversion_script_sha256": "f7fa4aaeb5164b9f41a46f39fd87fcdf0255198450842418712508233731709c",
+  "runner_sha256": "9f9147cbb1fdab7778917b97b717689c51db2a4933d023e60b379b09e60a1dcf"
+}

@@ -7,6 +7,7 @@ import numpy as np
 from sklearn.metrics import average_precision_score, precision_recall_curve, roc_auc_score
 from .data import sha256
 from .workflows import new_directory, write_json, write_rows
+from .provenance import check_decision_bindings, scoring_provenance
 
 MAP_DEFINITION = "macro mean of sklearn AP(real=1, score=g) and AP(fake=1, score=-g), using continuous scores"
 PAPER_LIMIT = "Paper Tables 2/3 report mAp but do not specify the averaging formula; supplied author scripts contain no AP implementation. This convention is declared, not confirmed identical."
@@ -69,11 +70,13 @@ def paper_rows(rows, method_label="model", train_fraction=None):
 
 def evaluate(scores, out, decision=None, method_label="model", train_fraction=None, diagnostics=False):
     rows = read_scores(scores)
+    provenance = scoring_provenance(scores, rows)
     result = ap_summary(rows)
     unit = rows[0]["score_unit"]
     if train_fraction is not None and not 0 < train_fraction <= 1:
         raise ValueError("train_fraction records an actual fraction in (0,1]; it does not resplit data")
     result.update(score_unit=unit, split=rows[0]["split"], videos=len({r["video_id"] for r in rows}),
+                  experiment_mode=rows[0].get("experiment_mode", "diagnostic"),
                   primary_metric="mAP", mAP_definition=MAP_DEFINITION, paper_alignment_limit=PAPER_LIMIT,
                   method_label=method_label, train_fraction=train_fraction, scores_sha256=sha256(scores))
     result[{"frame": "frames", "clip": "clips", "video": "video_observations"}[unit]] = len(rows)
@@ -86,16 +89,9 @@ def evaluate(scores, out, decision=None, method_label="model", train_fraction=No
             raise ValueError("Threshold provenance/orientation/unit mismatch")
         if not np.isfinite(float(rule["threshold"])):
             raise ValueError("Invalid threshold")
-        sidecar = Path(scores).parent/"scoring.json"
-        if sidecar.exists() and rule.get("checkpoint_sha256"):
-            current = json.loads(sidecar.read_text(encoding="utf-8-sig")).get("checkpoint_sha256")
-            if current != rule["checkpoint_sha256"]:
-                raise ValueError("Threshold belongs to a different checkpoint")
-        if sidecar.exists():
-            provenance = json.loads(sidecar.read_text(encoding="utf-8-sig"))
-            for key in ("score_kind", "prediction_draws", "draw_seed", "observation_precision"):
-                if key in provenance and provenance[key] != rule.get(key):
-                    raise ValueError("Threshold scoring provenance mismatch: " + key)
+        if provenance.get("checkpoint_sha256") and rule.get("checkpoint_sha256") != provenance["checkpoint_sha256"]:
+            raise ValueError("Threshold belongs to a different checkpoint")
+        check_decision_bindings(provenance, rule)
         result["manual_threshold"] = rule["threshold"]
     table = paper_rows(rows, method_label, train_fraction)
     result["per_synthesizer"] = table

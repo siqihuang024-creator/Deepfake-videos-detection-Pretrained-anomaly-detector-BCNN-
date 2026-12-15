@@ -11,6 +11,8 @@ from torch.utils.data import DataLoader
 
 from .data import feature_contract, read_manifest, sha256
 from .engine import Engine
+from .experiment_contract import training_contract
+from .selection import select_checkpoint, validation_accuracy, save_manual_candidate
 from .video_data import VideoObservations
 from .workflows import environment, new_directory, write_json, write_rows
 
@@ -20,9 +22,21 @@ def train_video(config, manifest, out, features=None, metadata=None, image_root=
     if features is None or metadata is None or image_root is not None:
         raise ValueError("Temporal training uses --features/--metadata, not image_root")
     rows = read_manifest(manifest)
+    execution_contract = training_contract(config, rows)
     values, contract = feature_contract(features, metadata, manifest, config)
     datasets = {s: VideoObservations([r for r in rows if r["split"] == s and r["label"] == "real"], config, values)
                 for s in ("train", "validation")}
+    accuracy_loader, accuracy_records = None, None
+    if config.selection == "validation_accuracy":
+        accuracy_rows = [r for r in rows if r["split"] == "validation"]
+        if {r["label"] for r in accuracy_rows} != {"real", "fake"}:
+            raise ValueError("Validation accuracy selection needs both real and fake validation members")
+        accuracy_dataset = VideoObservations(accuracy_rows, config, values, require_targets=False)
+        accuracy_records = accuracy_dataset.records()
+        if {r["label"] for r in accuracy_records} != {"real", "fake"}:
+            raise ValueError("Both validation classes must retain eligible clips for accuracy selection")
+        accuracy_loader = DataLoader(accuracy_dataset, batch_size=config.batch_size, shuffle=False,
+                                     drop_last=False, num_workers=0)
     out = new_directory(out)
     random.seed(config.seed)
     np.random.seed(config.seed)
@@ -42,6 +56,11 @@ def train_video(config, manifest, out, features=None, metadata=None, image_root=
                     "protocol": "train_validation_test_manual_threshold_v1",
                     "validation_loss_labels": "real only; fake validation rows are scoring-only",
                     "validation_fake_frames": sum(r["split"] == "validation" and r["label"] == "fake" for r in rows),
+                    "checkpoint_selection": config.selection,
+                    "selection_threshold_policy": config.selection_threshold_policy,
+                    "selection_threshold": config.selection_threshold,
+                    "selection_score_unit": "clip",
+                    "final_threshold": "one human validation threshold shared across saved epoch candidates; never optimized automatically",
                     "temporal_trainable": config.temporal_model in ("cnn1d", "tcn"),
                     "temporal_parameter_count": sum(p.numel() for p in engine.detector.temporal.parameters()),
                     "temporal_readout": "raw feature mean" if config.temporal_model == "mean" else "learned attention after convolutions",
@@ -53,12 +72,15 @@ def train_video(config, manifest, out, features=None, metadata=None, image_root=
                     "elbo_reduction": config.elbo_reduction,
                     "logged_loss_unit": "negative ELBO per clip; no second division when already normalized",
                     "fidelity": "temporal extension with unconfirmed target assumption, not paper reproduction"}
+    registration.update(execution_contract)
     if config.temporal_model != "mean":
         registration["convolution_receptive_field_frames"] = engine.detector.temporal.receptive_field
     write_json(out / "registration.json", registration)
     for split, records in membership.items():
         write_rows(out / (split + "_clips.csv"), records)
-    best, best_epoch, history = float("inf"), 0, []
+    deferred = config.selection == "validation_accuracy" and config.selection_threshold_policy == "deferred_manual"
+    best, best_objective, best_accuracy, best_epoch, history = None, None, None, 0, []
+    previous_accuracy = None
     for epoch in range(1, config.epochs + 1):
         total, seen, batches = 0.0, [], 0
         rates_by = engine.learning_rates_by_group()
@@ -75,6 +97,9 @@ def train_video(config, manifest, out, features=None, metadata=None, image_root=
             raise RuntimeError("An epoch did not cover every training clip exactly once")
         before = engine.updates
         objective = engine.evaluate_dataset(loaders["validation"], len(datasets["validation"]), seed=config.seed + 100)
+        accuracy = (save_manual_candidate(engine, out, epoch, objective, accuracy_loader, accuracy_records, registration)
+                    if deferred else validation_accuracy(engine, accuracy_loader, accuracy_records)
+                    if accuracy_loader is not None else {})
         if engine.updates != before or not math.isfinite(objective):
             raise RuntimeError("Invalid validation")
         engine.finish_epoch(epoch)
@@ -86,17 +111,30 @@ def train_video(config, manifest, out, features=None, metadata=None, image_root=
                   "temporal_encoder_learning_rate": temporal_rate[0] if temporal_rate else "",
                   "optimizer_updates": engine.updates,
                   "scheduler_steps": engine.scheduler_steps}
+        record.update(accuracy)
+        if "validation_accuracy" in accuracy:
+            record["accuracy_gain_at_least_one_percentage_point_from_previous"] = (
+                previous_accuracy is not None and accuracy["validation_accuracy"] - previous_accuracy >= .01)
+            previous_accuracy = accuracy["validation_accuracy"]
         history.append(record)
-        if objective < best - config.min_delta:
-            best, best_epoch = objective, epoch
-            engine.save(out / "best.pt", {"epoch": epoch, "validation_loss": best, "registration": registration})
+        selection_value, improved = (None, False) if deferred else select_checkpoint(config, objective, accuracy, best)
+        if improved:
+            best, best_objective, best_epoch = selection_value, objective, epoch
+            best_accuracy = accuracy.get("validation_accuracy")
+            engine.save(out / "best.pt", dict(accuracy, epoch=epoch, validation_loss=objective,
+                        selection=config.selection, selection_value=best, selection_complete=True, registration=registration))
         write_rows(out / "history.csv", history)
         print(json.dumps(record), flush=True)
         if config.patience is not None and epoch - best_epoch >= config.patience:
             break
-    engine.save(out / "last.pt", {"epoch": epoch, "registration": registration})
-    result = {"epochs_run": epoch, "best_epoch": best_epoch, "validation_loss": best,
-              "selection": "genuine validation ELBO only", "updates": engine.updates,
+    engine.save(out / "last.pt", {"epoch": epoch, "selection_complete": False, "registration": registration})
+    result = {"epochs_run": epoch, "best_epoch": None if deferred else best_epoch, "validation_loss": best_objective,
+              "validation_accuracy": best_accuracy, "selection_value": best, "selection": config.selection,
+              "experiment_mode": config.experiment_mode,
+              "selection_complete": not deferred,
+              "status": "awaiting_manual_validation_threshold" if deferred else "selected",
+              "formal_result_eligible": execution_contract["formal_result_eligible"] and not deferred,
+              "updates": engine.updates,
               "complete_epochs": True, "training_unit": "clip", "coverage": registration["coverage"]}
     write_json(out / "completion.json", result)
     return result
@@ -119,7 +157,8 @@ def predict_video(engine, saved, checkpoint, manifest, out, split, features, met
         result = engine.predict(x, seed=draw_seed, return_draws=True)
         samples.extend(result.pop("draws").T.numpy())
         for j, index in enumerate(indices.tolist()):
-            scores.append(dict(records[index], **{k: float(v[j]) for k, v in result.items()}))
+            scores.append(dict(records[index], experiment_mode=config.experiment_mode,
+                               **{k: float(v[j]) for k, v in result.items()}))
     write_rows(out / "clip_scores.csv", scores)
     np.savez(out / "clip_predictions.npz", sample_ids=np.asarray([r["sample_id"] for r in scores], dtype=str),
              weight_draw_outputs=np.stack(samples))
@@ -133,12 +172,14 @@ def predict_video(engine, saved, checkpoint, manifest, out, split, features, met
                        "split": split, "label": worst["label"], "score_unit": "video", "clips": len(clips),
                        "genuine_score": worst["genuine_score"], "most_anomalous_clip": worst["sample_id"],
                        "aggregation": "single registered window" if config.clip_policy == "single_window" else "legacy minimum clip genuine_score"}
+        record["experiment_mode"] = config.experiment_mode
         for key in ("dataset", "method", "engine", "manipulation", "condition", "condition_value"):
             if key in worst:
                 record[key] = worst[key]
         videos.append(record)
     write_rows(out / "video_scores.csv", videos)
     write_json(out / "scoring.json", {"checkpoint_sha256": sha256(checkpoint), "config": config.to_dict(),
+                                     "experiment_mode": config.experiment_mode,
                                      "split": split, "score_units": ["clip", "video"],
                                      "videos": len(videos), "clips": len(scores), "coverage": dataset.coverage,
                                      "video_rule": "single registered window" if config.clip_policy == "single_window" else "legacy minimum clip genuine_score",

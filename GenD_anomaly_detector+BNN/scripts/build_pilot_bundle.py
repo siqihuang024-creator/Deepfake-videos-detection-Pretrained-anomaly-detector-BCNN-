@@ -14,11 +14,13 @@ def build(out):
         raise FileExistsError("Use a new bundle filename")
     names=[p.relative_to(ROOT).as_posix() for p in (ROOT/"leyva_bnn").glob("*.py")]
     names += [p.relative_to(ROOT).as_posix() for p in (ROOT/"configs").glob("*.json")]
-    names += ["scripts/__init__.py","scripts/setup_pilot_env.py","scripts/real_feature_pilot.py",
+    names += ["run.py", "scripts/__init__.py","scripts/setup_pilot_env.py","scripts/real_feature_pilot.py",
+              "scripts/diagnose_feature_geometry.py",
+              "scripts/derive_l2_cache.py", "scripts/run_l2_diagnostic.py", "scripts/diagnose_input_adapters.py",
               "scripts/pilot_consecutive_faces.py","requirements.txt",
               "third_party/GenD/LICENSE","third_party/GenD/src/encoders/perception_encoder.py"]
     files={name:(ROOT/name).read_bytes() for name in sorted(set(names))}
-    manifest=dict(purpose="source-only frozen-GenD feature pilot; no third-party example data",
+    manifest=dict(purpose="source-only GenD/BNN commands; execution requires an explicit command; no third-party example data",
                   files_sha256={name:hashlib.sha256(data).hexdigest() for name,data in files.items()})
     out.parent.mkdir(parents=True,exist_ok=True)
     with zipfile.ZipFile(str(out),"w",compression=zipfile.ZIP_DEFLATED) as archive:

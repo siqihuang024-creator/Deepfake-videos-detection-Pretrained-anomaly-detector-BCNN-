@@ -69,7 +69,7 @@ class RebuildTests(unittest.TestCase):
         module.body = [klass]
         exec(compile(ast.fix_missing_locations(module), str(source), "exec"), namespace)
         reference = namespace["BCNN"](15488, 512, 1).eval()
-        engine = Engine(small_config(architecture="paper_cnn", input_dim=15488))
+        engine = Engine(small_config(architecture="paper_cnn", input_dim=15488, layout="author_stable"))
         engine.detector.eval()
         for name in ("conv1", "conv2", "conv3"):
             getattr(engine.detector.encoder, name).load_state_dict(getattr(reference, name).state_dict())

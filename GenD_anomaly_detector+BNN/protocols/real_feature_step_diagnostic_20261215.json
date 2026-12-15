@@ -1,0 +1,660 @@
+{
+  "purpose": "one-step disposable real-feature numerical diagnosis",
+  "actual_train_frames": 512,
+  "device": "cpu",
+  "dtype": "torch.float32",
+  "formal_training": false,
+  "final_test_read": false,
+  "cached_features_modified": false,
+  "checkpoints_saved": false,
+  "cases": [
+    {
+      "seed": 42,
+      "transform": "raw",
+      "N": 512,
+      "batch": 512,
+      "input_norm_mean": 35.753108978271484,
+      "sigma_before": {
+        "fc1_bias": {
+          "min": 0.027255352586507797,
+          "zeros": 0,
+          "rho_min": -3.5888466835021973,
+          "rho_max": 2.576043128967285
+        },
+        "fc1_weight": {
+          "min": 0.006581902038305998,
+          "zeros": 0,
+          "rho_min": -5.020138740539551,
+          "rho_max": 4.830224990844727
+        },
+        "out_bias": {
+          "min": 1.3802919387817383,
+          "zeros": 0,
+          "rho_min": 1.0906009674072266,
+          "rho_max": 1.0906009674072266
+        },
+        "out_weight": {
+          "min": 0.04558734968304634,
+          "zeros": 0,
+          "rho_min": -3.065244674682617,
+          "rho_max": 2.495143175125122
+        }
+      },
+      "initial_output_rms_first32_four_draws": 1515.5830078125,
+      "completed_steps": 1,
+      "requested_steps": 5,
+      "first_loss_per_observation": 1590038.75,
+      "last_loss_per_observation": "nan",
+      "first_gradient_by_tensor": {
+        "variational_head.means.fc1_weight": {
+          "max_abs": 8474.4091796875,
+          "l2": 497655.90625,
+          "all_finite": true
+        },
+        "variational_head.rhos.fc1_bias": {
+          "max_abs": 1778.8699951171875,
+          "l2": 6789.7568359375,
+          "all_finite": true
+        },
+        "variational_head.rhos.out_bias": {
+          "max_abs": 45.65355682373047,
+          "l2": 45.65355682373047,
+          "all_finite": true
+        },
+        "variational_head.means.out_weight": {
+          "max_abs": 73374.2890625,
+          "l2": 514580.34375,
+          "all_finite": true
+        },
+        "variational_head.means.fc1_bias": {
+          "max_abs": 2032.96142578125,
+          "l2": 11629.4384765625,
+          "all_finite": true
+        },
+        "variational_head.rhos.fc1_weight": {
+          "max_abs": 10735.1337890625,
+          "l2": 268903.875,
+          "all_finite": true
+        },
+        "variational_head.means.out_bias": {
+          "max_abs": 368.56561279296875,
+          "l2": 368.56561279296875,
+          "all_finite": true
+        },
+        "variational_head.rhos.out_weight": {
+          "max_abs": 65647.7265625,
+          "l2": 264941.375,
+          "all_finite": true
+        }
+      },
+      "gradient_by_tensor": {
+        "variational_head.means.fc1_weight": {
+          "max_abs": 121274848.0,
+          "l2": 5616037376.0,
+          "all_finite": true
+        },
+        "variational_head.rhos.fc1_bias": {
+          "max_abs": 33543594.0,
+          "l2": 131311064.0,
+          "all_finite": true
+        },
+        "variational_head.rhos.out_bias": {
+          "max_abs": 271600.65625,
+          "l2": 271600.65625,
+          "all_finite": true
+        },
+        "variational_head.means.out_weight": {
+          "max_abs": "nan",
+          "l2": "nan",
+          "all_finite": false
+        },
+        "variational_head.means.fc1_bias": {
+          "max_abs": 41155124.0,
+          "l2": 247971648.0,
+          "all_finite": true
+        },
+        "variational_head.rhos.fc1_weight": {
+          "max_abs": 137400400.0,
+          "l2": 3039597824.0,
+          "all_finite": true
+        },
+        "variational_head.means.out_bias": {
+          "max_abs": 460178.84375,
+          "l2": 460178.84375,
+          "all_finite": true
+        },
+        "variational_head.rhos.out_weight": {
+          "max_abs": "nan",
+          "l2": "nan",
+          "all_finite": false
+        }
+      },
+      "returned_loss": 1590038.75,
+      "status": "failed",
+      "failed_step": 2,
+      "error": "FloatingPointError: Nonfinite ELBO or parameter: inspect source-style initialization/scaling",
+      "sigma_after": {
+        "fc1_bias": {
+          "min": 0.0,
+          "zeros": 230,
+          "rho_min": -24859.677734375,
+          "rho_max": 33545.87890625
+        },
+        "fc1_weight": {
+          "min": 0.0,
+          "zeros": 208272,
+          "rho_min": -137397.484375,
+          "rho_max": 124126.015625
+        },
+        "out_bias": {
+          "min": 272.6456298828125,
+          "zeros": 0,
+          "rho_min": 272.6456298828125,
+          "rho_max": 272.6456298828125
+        },
+        "out_weight": {
+          "min": "nan",
+          "zeros": 201,
+          "rho_min": "nan",
+          "rho_max": "nan"
+        }
+      },
+      "all_parameters_finite_after": false,
+      "max_parameter_abs_after": 137397.484375
+    },
+    {
+      "seed": 42,
+      "transform": "diagnostic_in_memory_l2",
+      "N": 512,
+      "batch": 512,
+      "input_norm_mean": 1.0,
+      "sigma_before": {
+        "fc1_bias": {
+          "min": 0.027255352586507797,
+          "zeros": 0,
+          "rho_min": -3.5888466835021973,
+          "rho_max": 2.576043128967285
+        },
+        "fc1_weight": {
+          "min": 0.006581902038305998,
+          "zeros": 0,
+          "rho_min": -5.020138740539551,
+          "rho_max": 4.830224990844727
+        },
+        "out_bias": {
+          "min": 1.3802919387817383,
+          "zeros": 0,
+          "rho_min": 1.0906009674072266,
+          "rho_max": 1.0906009674072266
+        },
+        "out_weight": {
+          "min": 0.04558734968304634,
+          "zeros": 0,
+          "rho_min": -3.065244674682617,
+          "rho_max": 2.495143175125122
+        }
+      },
+      "initial_output_rms_first32_four_draws": 37.568050384521484,
+      "completed_steps": 20,
+      "requested_steps": 20,
+      "first_loss_per_observation": 3410.428955078125,
+      "last_loss_per_observation": 4852.86572265625,
+      "first_gradient_by_tensor": {
+        "variational_head.means.out_weight": {
+          "max_abs": 223.31813049316406,
+          "l2": 1722.969482421875,
+          "all_finite": true
+        },
+        "variational_head.means.fc1_weight": {
+          "max_abs": 16.722150802612305,
+          "l2": 767.0155029296875,
+          "all_finite": true
+        },
+        "variational_head.rhos.fc1_bias": {
+          "max_abs": 208.6730194091797,
+          "l2": 861.8338623046875,
+          "all_finite": true
+        },
+        "variational_head.rhos.out_bias": {
+          "max_abs": 5.781499862670898,
+          "l2": 5.781499862670898,
+          "all_finite": true
+        },
+        "variational_head.rhos.fc1_weight": {
+          "max_abs": 23.885028839111328,
+          "l2": 414.64508056640625,
+          "all_finite": true
+        },
+        "variational_head.rhos.out_weight": {
+          "max_abs": 252.6331787109375,
+          "l2": 953.8209838867188,
+          "all_finite": true
+        },
+        "variational_head.means.out_bias": {
+          "max_abs": 46.66497802734375,
+          "l2": 46.66497802734375,
+          "all_finite": true
+        },
+        "variational_head.means.fc1_bias": {
+          "max_abs": 247.80804443359375,
+          "l2": 1464.1259765625,
+          "all_finite": true
+        }
+      },
+      "gradient_by_tensor": {
+        "variational_head.means.out_weight": {
+          "max_abs": 447.862548828125,
+          "l2": 2718.225830078125,
+          "all_finite": true
+        },
+        "variational_head.means.fc1_weight": {
+          "max_abs": 26.023998260498047,
+          "l2": 1203.3094482421875,
+          "all_finite": true
+        },
+        "variational_head.rhos.fc1_bias": {
+          "max_abs": 351.4301452636719,
+          "l2": 1144.346923828125,
+          "all_finite": true
+        },
+        "variational_head.rhos.out_bias": {
+          "max_abs": 36.68232727050781,
+          "l2": 36.68232727050781,
+          "all_finite": true
+        },
+        "variational_head.rhos.fc1_weight": {
+          "max_abs": 44.101898193359375,
+          "l2": 657.8451538085938,
+          "all_finite": true
+        },
+        "variational_head.rhos.out_weight": {
+          "max_abs": 485.2777099609375,
+          "l2": 1637.017578125,
+          "all_finite": true
+        },
+        "variational_head.means.out_bias": {
+          "max_abs": 73.24048614501953,
+          "l2": 73.24048614501953,
+          "all_finite": true
+        },
+        "variational_head.means.fc1_bias": {
+          "max_abs": 318.43499755859375,
+          "l2": 2011.473876953125,
+          "all_finite": true
+        }
+      },
+      "returned_loss": 4852.86572265625,
+      "status": "requested_steps_finite",
+      "sigma_after": {
+        "fc1_bias": {
+          "min": 0.02698063850402832,
+          "zeros": 0,
+          "rho_min": -3.5991151332855225,
+          "rho_max": 2.662919282913208
+        },
+        "fc1_weight": {
+          "min": 0.006582183763384819,
+          "zeros": 0,
+          "rho_min": -5.0200958251953125,
+          "rho_max": 4.830111503601074
+        },
+        "out_bias": {
+          "min": 0.9877603650093079,
+          "zeros": 0,
+          "rho_min": 0.5218924283981323,
+          "rho_max": 0.5218924283981323
+        },
+        "out_weight": {
+          "min": 0.04474647715687752,
+          "zeros": 0,
+          "rho_min": -3.0842859745025635,
+          "rho_max": 4.03040075302124
+        }
+      },
+      "all_parameters_finite_after": true,
+      "max_parameter_abs_after": 5.0200958251953125
+    },
+    {
+      "seed": 43,
+      "transform": "raw",
+      "N": 512,
+      "batch": 512,
+      "input_norm_mean": 35.753108978271484,
+      "sigma_before": {
+        "fc1_bias": {
+          "min": 0.06606614589691162,
+          "zeros": 0,
+          "rho_min": -2.6838839054107666,
+          "rho_max": 3.184060573577881
+        },
+        "fc1_weight": {
+          "min": 0.009244304150342941,
+          "zeros": 0,
+          "rho_min": -4.679121971130371,
+          "rho_max": 4.385588645935059
+        },
+        "out_bias": {
+          "min": 0.8182138204574585,
+          "zeros": 0,
+          "rho_min": 0.23621609807014465,
+          "rho_max": 0.23621609807014465
+        },
+        "out_weight": {
+          "min": 0.06188538298010826,
+          "zeros": 0,
+          "rho_min": -2.751368999481201,
+          "rho_max": 3.571500062942505
+        }
+      },
+      "initial_output_rms_first32_four_draws": 1288.9630126953125,
+      "completed_steps": 1,
+      "requested_steps": 5,
+      "first_loss_per_observation": 919969.0625,
+      "last_loss_per_observation": 1241412096.0,
+      "first_gradient_by_tensor": {
+        "variational_head.means.out_bias": {
+          "max_abs": 48.89590835571289,
+          "l2": 48.89590835571289,
+          "all_finite": true
+        },
+        "variational_head.rhos.fc1_bias": {
+          "max_abs": 227.1026611328125,
+          "l2": 940.4458618164062,
+          "all_finite": true
+        },
+        "variational_head.rhos.fc1_weight": {
+          "max_abs": 6143.3037109375,
+          "l2": 115519.734375,
+          "all_finite": true
+        },
+        "variational_head.rhos.out_bias": {
+          "max_abs": 44.947200775146484,
+          "l2": 44.947200775146484,
+          "all_finite": true
+        },
+        "variational_head.rhos.out_weight": {
+          "max_abs": 19901.701171875,
+          "l2": 106100.3984375,
+          "all_finite": true
+        },
+        "variational_head.means.fc1_bias": {
+          "max_abs": 495.9489440917969,
+          "l2": 2001.054443359375,
+          "all_finite": true
+        },
+        "variational_head.means.out_weight": {
+          "max_abs": 33608.87890625,
+          "l2": 202903.9375,
+          "all_finite": true
+        },
+        "variational_head.means.fc1_weight": {
+          "max_abs": 4460.9853515625,
+          "l2": 213026.453125,
+          "all_finite": true
+        }
+      },
+      "gradient_by_tensor": {
+        "variational_head.means.out_bias": {
+          "max_abs": 17291.814453125,
+          "l2": 17291.814453125,
+          "all_finite": true
+        },
+        "variational_head.rhos.fc1_bias": {
+          "max_abs": 511437.90625,
+          "l2": 1831970.5,
+          "all_finite": true
+        },
+        "variational_head.rhos.fc1_weight": {
+          "max_abs": 3905029.5,
+          "l2": 62935020.0,
+          "all_finite": true
+        },
+        "variational_head.rhos.out_bias": {
+          "max_abs": 21.00210952758789,
+          "l2": 21.00210952758789,
+          "all_finite": true
+        },
+        "variational_head.rhos.out_weight": {
+          "max_abs": 11869642.0,
+          "l2": 43947196.0,
+          "all_finite": true
+        },
+        "variational_head.means.fc1_bias": {
+          "max_abs": 953254.375,
+          "l2": 3664375.25,
+          "all_finite": true
+        },
+        "variational_head.means.out_weight": {
+          "max_abs": 15147206.0,
+          "l2": 86496152.0,
+          "all_finite": true
+        },
+        "variational_head.means.fc1_weight": {
+          "max_abs": 3545819.25,
+          "l2": 116346112.0,
+          "all_finite": true
+        }
+      },
+      "returned_loss": 919969.0625,
+      "status": "failed",
+      "failed_step": 2,
+      "error": "FloatingPointError: Nonpositive Gaussian guide scale; no automatic clipping or repair applied",
+      "sigma_after": {
+        "fc1_bias": {
+          "min": 0.0,
+          "zeros": 41,
+          "rho_min": -512.8391723632812,
+          "rho_max": 272.802001953125
+        },
+        "fc1_weight": {
+          "min": 0.0,
+          "zeros": 26687,
+          "rho_min": -3265.71875,
+          "rho_max": 3908.740966796875
+        },
+        "out_bias": {
+          "min": 0.7819000482559204,
+          "zeros": 0,
+          "rho_min": 0.1702667772769928,
+          "rho_max": 0.1702667772769928
+        },
+        "out_weight": {
+          "min": 0.0,
+          "zeros": 164,
+          "rho_min": -9801.416015625,
+          "rho_max": 11880.12109375
+        }
+      },
+      "all_parameters_finite_after": true,
+      "max_parameter_abs_after": 15139.810546875
+    },
+    {
+      "seed": 43,
+      "transform": "diagnostic_in_memory_l2",
+      "N": 512,
+      "batch": 512,
+      "input_norm_mean": 1.0,
+      "sigma_before": {
+        "fc1_bias": {
+          "min": 0.06606614589691162,
+          "zeros": 0,
+          "rho_min": -2.6838839054107666,
+          "rho_max": 3.184060573577881
+        },
+        "fc1_weight": {
+          "min": 0.009244304150342941,
+          "zeros": 0,
+          "rho_min": -4.679121971130371,
+          "rho_max": 4.385588645935059
+        },
+        "out_bias": {
+          "min": 0.8182138204574585,
+          "zeros": 0,
+          "rho_min": 0.23621609807014465,
+          "rho_max": 0.23621609807014465
+        },
+        "out_weight": {
+          "min": 0.06188538298010826,
+          "zeros": 0,
+          "rho_min": -2.751368999481201,
+          "rho_max": 3.571500062942505
+        }
+      },
+      "initial_output_rms_first32_four_draws": 58.35248565673828,
+      "completed_steps": 20,
+      "requested_steps": 20,
+      "first_loss_per_observation": 3406.578857421875,
+      "last_loss_per_observation": 1899.161865234375,
+      "first_gradient_by_tensor": {
+        "variational_head.rhos.fc1_bias": {
+          "max_abs": 217.4714813232422,
+          "l2": 956.1806640625,
+          "all_finite": true
+        },
+        "variational_head.means.out_weight": {
+          "max_abs": 293.8334655761719,
+          "l2": 1953.69091796875,
+          "all_finite": true
+        },
+        "variational_head.means.out_bias": {
+          "max_abs": 56.67806625366211,
+          "l2": 56.67806625366211,
+          "all_finite": true
+        },
+        "variational_head.rhos.fc1_weight": {
+          "max_abs": 40.25397491455078,
+          "l2": 539.213623046875,
+          "all_finite": true
+        },
+        "variational_head.rhos.out_weight": {
+          "max_abs": 250.88243103027344,
+          "l2": 1054.275634765625,
+          "all_finite": true
+        },
+        "variational_head.means.fc1_weight": {
+          "max_abs": 26.482603073120117,
+          "l2": 993.6259765625,
+          "all_finite": true
+        },
+        "variational_head.means.fc1_bias": {
+          "max_abs": 358.4537658691406,
+          "l2": 1833.43798828125,
+          "all_finite": true
+        },
+        "variational_head.rhos.out_bias": {
+          "max_abs": 52.10376739501953,
+          "l2": 52.10376739501953,
+          "all_finite": true
+        }
+      },
+      "gradient_by_tensor": {
+        "variational_head.rhos.fc1_bias": {
+          "max_abs": 93.44635009765625,
+          "l2": 301.18182373046875,
+          "all_finite": true
+        },
+        "variational_head.means.out_weight": {
+          "max_abs": 117.77278900146484,
+          "l2": 631.3452758789062,
+          "all_finite": true
+        },
+        "variational_head.means.out_bias": {
+          "max_abs": 18.893720626831055,
+          "l2": 18.893720626831055,
+          "all_finite": true
+        },
+        "variational_head.rhos.fc1_weight": {
+          "max_abs": 7.4913554191589355,
+          "l2": 170.03097534179688,
+          "all_finite": true
+        },
+        "variational_head.rhos.out_weight": {
+          "max_abs": 71.44691467285156,
+          "l2": 277.0325622558594,
+          "all_finite": true
+        },
+        "variational_head.means.fc1_weight": {
+          "max_abs": 9.0713472366333,
+          "l2": 314.2381286621094,
+          "all_finite": true
+        },
+        "variational_head.means.fc1_bias": {
+          "max_abs": 107.94019317626953,
+          "l2": 561.71630859375,
+          "all_finite": true
+        },
+        "variational_head.rhos.out_bias": {
+          "max_abs": 0.02479221113026142,
+          "l2": 0.02479221113026142,
+          "all_finite": true
+        }
+      },
+      "returned_loss": 1899.161865234375,
+      "status": "requested_steps_finite",
+      "sigma_after": {
+        "fc1_bias": {
+          "min": 0.06960523873567581,
+          "zeros": 0,
+          "rho_min": -2.629910945892334,
+          "rho_max": 3.2052292823791504
+        },
+        "fc1_weight": {
+          "min": 0.009244781918823719,
+          "zeros": 0,
+          "rho_min": -4.679069995880127,
+          "rho_max": 4.3855462074279785
+        },
+        "out_bias": {
+          "min": 0.7381618618965149,
+          "zeros": 0,
+          "rho_min": 0.08809006214141846,
+          "rho_max": 0.08809006214141846
+        },
+        "out_weight": {
+          "min": 0.06012958660721779,
+          "zeros": 0,
+          "rho_min": -2.7810378074645996,
+          "rho_max": 3.3162002563476562
+        }
+      },
+      "all_parameters_finite_after": true,
+      "max_parameter_abs_after": 4.679069995880127
+    }
+  ],
+  "code_or_config_modified": false,
+  "source_snapshot_sha256": {
+    "leyva_bnn/cli.py": "cca111090222e0a1979d74767b496a3089b54750b0e0c50709fb40d547d3a797",
+    "leyva_bnn/config.py": "0770f665dd3a2f053dba807b4dabbb37737d4533600397d3dfc19974bc5d7309",
+    "leyva_bnn/data.py": "2626a34d11deb8a5c1fb24577cec06ff8a0f643afe4da13d75a2afd2c1fb02f0",
+    "leyva_bnn/engine.py": "46b4a62eacea93f86518f26e3b3f7d1b8f6c82a322738546d8203d3d412541b8",
+    "leyva_bnn/experiment_contract.py": "c1711d0dc3f63110a4532f28b400c9bb03ee3dc62e733b07adb522020ca73987",
+    "leyva_bnn/gend.py": "fd75b570939f3b57cb40c1496c00f31f4c36eb17fac927cc917b88b24adad555",
+    "leyva_bnn/metrics.py": "75c5041ea968c7baea7b3e7bf19d2e295d2e9d524cad492f90484bdf3944b61e",
+    "leyva_bnn/models.py": "4032cfc4b30e573c8ab27868d23f0d6ff4fd630ff2e30657773f4bd527041e89",
+    "leyva_bnn/pipeline.py": "3de31266be3977596059b1c0986c6bcd1d231c9cd5b88b615a6097878793dbed",
+    "leyva_bnn/postprocess.py": "5ef138e26966ddd8df2f06d0efa7013f0d1591db3f8132497e510c185b796192",
+    "leyva_bnn/provenance.py": "f5fe72978e30f3ddf7e228247bf2718b548477f781a0633acd81759f660e1d39",
+    "leyva_bnn/reporting.py": "612dbf1d0b54df758193aa228bd2e19b0d0ccd3a44528c33ee90545afd2fc6b9",
+    "leyva_bnn/selection.py": "0ec577eab0e9776fd5c6079a36c88779f537afe0473abc76edd883e31f281dd2",
+    "leyva_bnn/temporal.py": "aff923cb0cfa6bfabb04076b3887d700d283d5ebc71a26009176101e0a4b89e5",
+    "leyva_bnn/temporal_encoder.py": "a0df996bb3da8ed0eefc158533f4de470387f3f2baea61427677055bc09d8b4d",
+    "leyva_bnn/video_data.py": "18fd9fb512ea20acd374a63a6d8c47df8ea0626dac0c5822d67b9bc64dce69ca",
+    "leyva_bnn/video_workflows.py": "270495f2280cd0c9015748ecb063621a1a172e8de1937ad992663b2d0e68acce",
+    "leyva_bnn/voting.py": "aac449e365e000f99795a498a774b0c2d69b8ef9dc4d59b6543f9d6838dbde9f",
+    "leyva_bnn/workflows.py": "29a4361c7df256cad4bcaa4a89b2f231e9b197330888048b283cccabda754ca6",
+    "leyva_bnn/__init__.py": "5978a9e8e721bcf3645804e83d2097eda54cc460cd1aa3a47d5ff9053ac5c721",
+    "configs/gend_cnn1d.json": "80f4553b6021005774f31de593726869c3198f609bbe6943eb63bdd068ca7e78",
+    "configs/gend_cnn1d_ln_pilot.json": "ca3761c772bfe3395a7897d6e5b254516b397d09a9e60920586f6f61a359aad2",
+    "configs/gend_finetuned.json": "07c8a7991b0c16f70559f2290178867bedef610bbe0fe3ed15ec1673d26d48d8",
+    "configs/gend_tcn.json": "3dee0a86e811050a7417381f5cc51827c2386bb7c4cd76069be5d948889e56bc",
+    "configs/gend_tcn_ln_pilot.json": "6af8ab402a3c65a87911ae1a5f78a502e2a52e980125cebdb404964843ebe60b",
+    "configs/gend_temporal_mean.json": "932bf1ce0212683f08e0d371f55bb4aa6f10315991f6070b4172a6fd8d0b377a",
+    "configs/gend_temporal_mean_ln_pilot.json": "731b219196a4fd1b6ee26147b986c8e030140c371459f83c7012642cff9e9647",
+    "configs/paper_cnn_reference.json": "ed82b5a0883e947d83b0d1b9389f74acd49d0e9100d4ec9d92af16541f7f4eed",
+    "tests/test_paper_method_execution.py": "665daddc0df46170bce11bc0c42cdcc837c2062c6b732e5e0d5f131324cf786c",
+    "scripts/build_pilot_bundle.py": "a181cf30ffe6a0e2d2bc9f62865bec22dcb654f6e87c98e4c30cd194a9c94052"
+  },
+  "diagnostic_probe_sha256": "8709b4db943533567821fc85d21886b5f67d4ce6911c9913bc806a81df3b5781",
+  "successful_step_calls": 42,
+  "optimizer_update_attempts": 44
+}

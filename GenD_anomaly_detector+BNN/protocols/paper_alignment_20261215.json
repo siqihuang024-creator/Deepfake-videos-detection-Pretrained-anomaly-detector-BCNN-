@@ -1,0 +1,87 @@
+{
+  "schema": "paper_alignment_update_v1",
+  "verification": {
+    "tests_run": 80,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "passed": true,
+    "device": "CPU",
+    "seconds": 50.63262438774109,
+    "real_dataset_training": false,
+    "final_test_read": false
+  },
+  "targeted_after_removing_unused_threshold_search": {
+    "tests_run": 11,
+    "passed": true
+  },
+  "dropout_position": "FC1 -> Dropout .2 -> FC2; no added hidden activation",
+  "learning_rate": {
+    "optimizer": "SGD",
+    "head_lr": 0.001,
+    "gamma": 1.0,
+    "future_decay_frequency_unconfirmed": true
+  },
+  "checkpoint_selection": {
+    "metric": "validation_accuracy",
+    "threshold": "deferred human threshold shared across epochs",
+    "min_absolute_gain": 0.01,
+    "automatically_optimized_threshold": false,
+    "final_test_used": false,
+    "weights_refit_at_selection": false
+  },
+  "elbo_reduction": "per_observation; unchanged from the previous normalization update",
+  "formal_guards": {
+    "pilot_rows_rejected": true,
+    "numerical_pilot_profile_rejected": true,
+    "provenance_required": true,
+    "test_before_manual_selection_rejected": true
+  },
+  "actual_real_bnn_updates": 0,
+  "final_test_read": false,
+  "source_references_unchanged": true,
+  "files_sha256": {
+    "leyva_bnn/cli.py": "cca111090222e0a1979d74767b496a3089b54750b0e0c50709fb40d547d3a797",
+    "leyva_bnn/config.py": "0770f665dd3a2f053dba807b4dabbb37737d4533600397d3dfc19974bc5d7309",
+    "leyva_bnn/data.py": "2626a34d11deb8a5c1fb24577cec06ff8a0f643afe4da13d75a2afd2c1fb02f0",
+    "leyva_bnn/engine.py": "46b4a62eacea93f86518f26e3b3f7d1b8f6c82a322738546d8203d3d412541b8",
+    "leyva_bnn/experiment_contract.py": "c1711d0dc3f63110a4532f28b400c9bb03ee3dc62e733b07adb522020ca73987",
+    "leyva_bnn/gend.py": "fd75b570939f3b57cb40c1496c00f31f4c36eb17fac927cc917b88b24adad555",
+    "leyva_bnn/metrics.py": "75c5041ea968c7baea7b3e7bf19d2e295d2e9d524cad492f90484bdf3944b61e",
+    "leyva_bnn/models.py": "4032cfc4b30e573c8ab27868d23f0d6ff4fd630ff2e30657773f4bd527041e89",
+    "leyva_bnn/pipeline.py": "3de31266be3977596059b1c0986c6bcd1d231c9cd5b88b615a6097878793dbed",
+    "leyva_bnn/postprocess.py": "5ef138e26966ddd8df2f06d0efa7013f0d1591db3f8132497e510c185b796192",
+    "leyva_bnn/provenance.py": "f5fe72978e30f3ddf7e228247bf2718b548477f781a0633acd81759f660e1d39",
+    "leyva_bnn/reporting.py": "612dbf1d0b54df758193aa228bd2e19b0d0ccd3a44528c33ee90545afd2fc6b9",
+    "leyva_bnn/selection.py": "0ec577eab0e9776fd5c6079a36c88779f537afe0473abc76edd883e31f281dd2",
+    "leyva_bnn/temporal.py": "aff923cb0cfa6bfabb04076b3887d700d283d5ebc71a26009176101e0a4b89e5",
+    "leyva_bnn/temporal_encoder.py": "a0df996bb3da8ed0eefc158533f4de470387f3f2baea61427677055bc09d8b4d",
+    "leyva_bnn/video_data.py": "18fd9fb512ea20acd374a63a6d8c47df8ea0626dac0c5822d67b9bc64dce69ca",
+    "leyva_bnn/video_workflows.py": "270495f2280cd0c9015748ecb063621a1a172e8de1937ad992663b2d0e68acce",
+    "leyva_bnn/voting.py": "aac449e365e000f99795a498a774b0c2d69b8ef9dc4d59b6543f9d6838dbde9f",
+    "leyva_bnn/workflows.py": "29a4361c7df256cad4bcaa4a89b2f231e9b197330888048b283cccabda754ca6",
+    "leyva_bnn/__init__.py": "5978a9e8e721bcf3645804e83d2097eda54cc460cd1aa3a47d5ff9053ac5c721",
+    "configs/gend_cnn1d.json": "80f4553b6021005774f31de593726869c3198f609bbe6943eb63bdd068ca7e78",
+    "configs/gend_cnn1d_ln_pilot.json": "ca3761c772bfe3395a7897d6e5b254516b397d09a9e60920586f6f61a359aad2",
+    "configs/gend_finetuned.json": "07c8a7991b0c16f70559f2290178867bedef610bbe0fe3ed15ec1673d26d48d8",
+    "configs/gend_tcn.json": "3dee0a86e811050a7417381f5cc51827c2386bb7c4cd76069be5d948889e56bc",
+    "configs/gend_tcn_ln_pilot.json": "6af8ab402a3c65a87911ae1a5f78a502e2a52e980125cebdb404964843ebe60b",
+    "configs/gend_temporal_mean.json": "932bf1ce0212683f08e0d371f55bb4aa6f10315991f6070b4172a6fd8d0b377a",
+    "configs/gend_temporal_mean_ln_pilot.json": "731b219196a4fd1b6ee26147b986c8e030140c371459f83c7012642cff9e9647",
+    "configs/paper_cnn_reference.json": "ed82b5a0883e947d83b0d1b9389f74acd49d0e9100d4ec9d92af16541f7f4eed",
+    "tests/test_paper_method_execution.py": "665daddc0df46170bce11bc0c42cdcc837c2062c6b732e5e0d5f131324cf786c",
+    "scripts/build_pilot_bundle.py": "a181cf30ffe6a0e2d2bc9f62865bec22dcb654f6e87c98e4c30cd194a9c94052"
+  },
+  "bundle": {
+    "path": "artifacts/bnn_paper_method_20261215/code.zip",
+    "sha256": "9aa02466a4ba118976f8dc9a1f65ea8b06832a3bc231b87abb5cf45d22ae1cd2"
+  },
+  "pending": [
+    "real-feature short numerical trial",
+    "formal source quotas and manifests",
+    "full-video multiface preprocessing",
+    "full-denominator failure policy",
+    "codec/time sensitivity controls",
+    "real-data convergence and final evaluation"
+  ]
+}

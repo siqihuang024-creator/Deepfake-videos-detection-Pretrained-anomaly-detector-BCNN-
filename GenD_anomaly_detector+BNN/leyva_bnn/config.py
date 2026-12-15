@@ -8,7 +8,7 @@ from pathlib import Path
 @dataclass
 class Config:
     architecture: str = "gend_features"
-    layout: str = "author_stable"
+    layout: str = "paper_table1"
     input_dim: int = 1024
     hidden_dim: int = 512
     output_dim: int = 1
@@ -32,9 +32,13 @@ class Config:
     loss_scaling: str = "dataset_plate"
     elbo_reduction: str = "per_observation"
     feature_normalization: str = "none"
+    input_adapter_profile: str = "raw"
     feature_unit: str = "frame"
     temporal_reduction: str = "none"
     selection: str = "validation_elbo"
+    selection_threshold_policy: str = "unconfigured"
+    selection_threshold: object = None
+    experiment_mode: str = "diagnostic"
     min_delta: float = 0.0
     patience: object = None
     temporal_model: str = "none"
@@ -88,8 +92,28 @@ class Config:
         if (self.feature_normalization not in ("none", "l2") or self.feature_unit != "frame"
                 or self.temporal_reduction != "none"):
             raise ValueError("Invalid feature contract")
-        if self.selection != "validation_elbo":
-            raise ValueError("Only genuine held-out validation ELBO selects checkpoints")
+        if self.input_adapter_profile not in ("raw", "gend_frame_l2_v1"):
+            raise ValueError("Unknown registered input adapter profile")
+        if self.input_adapter_profile == "gend_frame_l2_v1" and (
+                self.architecture != "gend_features" or self.feature_normalization != "l2"
+                or self.temporal_model != "none"):
+            raise ValueError("gend_frame_l2_v1 applies only to L2 GenD frames and the frame BNN")
+        if self.selection not in ("validation_elbo", "validation_accuracy"):
+            raise ValueError("Choose validation_elbo or validation_accuracy explicitly")
+        if self.selection_threshold_policy not in ("unconfigured", "fixed", "deferred_manual"):
+            raise ValueError("Unknown checkpoint accuracy threshold policy")
+        if self.selection_threshold is not None and (isinstance(self.selection_threshold, bool)
+                or not math.isfinite(float(self.selection_threshold))):
+            raise ValueError("Checkpoint accuracy threshold must be finite")
+        if self.experiment_mode not in ("diagnostic", "formal"):
+            raise ValueError("experiment_mode must be diagnostic or formal")
+        if training and self.selection == "validation_accuracy":
+            if self.selection_threshold_policy == "unconfigured":
+                raise ValueError("Configure the validation accuracy threshold policy before training")
+            if self.selection_threshold_policy == "fixed" and self.selection_threshold is None:
+                raise ValueError("A fixed validation accuracy threshold must be supplied")
+            if self.selection_threshold_policy != "fixed" and self.selection_threshold is not None:
+                raise ValueError("An explicit threshold belongs only to the fixed threshold policy")
         if self.score_kind not in ("mean_output", "predictive_log_density", "moment_matched_log_density"):
             raise ValueError("Unknown score_kind")
         if self.frame_sampling not in ("consecutive", "uniform"):
@@ -100,6 +124,9 @@ class Config:
             raise ValueError("patience must be null or a positive integer")
         if self.min_delta < 0 or not math.isfinite(self.min_delta):
             raise ValueError("min_delta must be finite and nonnegative")
+        if (self.selection == "validation_accuracy" and self.selection_threshold_policy == "deferred_manual"
+                and self.patience is not None):
+            raise ValueError("Deferred manual accuracy cannot drive online early stopping before a threshold exists")
         if self.temporal_model not in ("none", "mean", "cnn1d", "tcn"):
             raise ValueError("temporal_model must be none, mean, cnn1d or tcn")
         if self.temporal_model != "none" and self.architecture != "gend_features":
@@ -127,6 +154,18 @@ class Config:
         if self.gradient_clip_norm_per_tensor is not None:
             if not math.isfinite(float(self.gradient_clip_norm_per_tensor)) or self.gradient_clip_norm_per_tensor <= 0:
                 raise ValueError("gradient_clip_norm_per_tensor must be null or finite and positive")
+        if training and self.experiment_mode == "formal":
+            required = {"layout": "paper_table1", "learning_rate": 1e-3, "lr_gamma": 1.0,
+                        "loss_scaling": "dataset_plate", "elbo_reduction": "per_observation",
+                        "selection": "validation_accuracy",
+                        "feature_normalization": "l2" if self.input_adapter_profile == "gend_frame_l2_v1" else "none",
+                        "gradient_clip_norm_per_tensor": None, "clip_policy": "single_window",
+                        "temporal_output_normalization": "none"}
+            required.update(selection_threshold_policy="deferred_manual", min_delta=.01)
+            changed = [key for key, value in required.items() if getattr(self, key) != value]
+            if changed:
+                raise ValueError("Formal reference profile differs in: " + ", ".join(changed)
+                                 + "; use an explicitly registered adaptation/diagnostic configuration")
         return self
 
     def to_dict(self):

@@ -82,6 +82,10 @@ class Engine:
                                  None if indices is None else indices.to(self.device))
         if not math.isfinite(loss) or any(not torch.isfinite(p).all() for p in self.detector.parameters()):
             raise FloatingPointError("Nonfinite ELBO or parameter: inspect source-style initialization/scaling")
+        # Diagnose floating-point underflow, without clamping or changing q.
+        with torch.no_grad():
+            if any(not (torch.nn.functional.softplus(rho) > 0).all() for rho in self.detector.head.rhos.values()):
+                raise FloatingPointError("Nonpositive Gaussian guide scale; no automatic clipping or repair applied")
         self.updates += 1
         return loss
 
@@ -189,6 +193,8 @@ class Engine:
         if checkpoint.get("format_version") not in (1, 2):
             raise ValueError("Not a Leyva rebuild checkpoint; legacy SVDD parameters cannot be reused")
         saved_config = dict(checkpoint["config"])
+        # A legacy checkpoint missing a layout predates the paper-head default.
+        saved_config.setdefault("layout", "author_stable")
         if checkpoint["format_version"] == 1:
             # Historical checkpoints optimized the SUM. Do not silently relabel them.
             saved_config.setdefault("elbo_reduction", "sum")

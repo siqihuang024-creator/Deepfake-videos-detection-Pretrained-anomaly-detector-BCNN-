@@ -32,6 +32,8 @@ def main(argv=None):
     training.add_argument("--seed", type=int)
     training.add_argument("--observation-precision", type=float)
     training.add_argument("--target-value", type=float)
+    training.add_argument("--experiment-mode", choices=("diagnostic", "formal"),
+                          help="Diagnostic runs are explicitly ineligible as formal results")
     scoring = commands.add_parser("predict")
     scoring.add_argument("--checkpoint", required=True)
     scoring.add_argument("--manifest", required=True)
@@ -73,6 +75,10 @@ def main(argv=None):
     comparison = commands.add_parser("compare-results", help="Collect measured mAP tables and postprocessing curves")
     comparison.add_argument("--results", nargs="+", required=True)
     comparison.add_argument("--out", required=True)
+    selecting = commands.add_parser("select-checkpoint", help="Apply one human validation threshold to saved epoch candidates")
+    selecting.add_argument("--run", required=True)
+    selecting.add_argument("--threshold", type=float, required=True)
+    selecting.add_argument("--note", required=True)
     args = vars(parser.parse_args(argv))
     command = args.pop("command")
     if command == "describe":
@@ -80,6 +86,10 @@ def main(argv=None):
         print(json.dumps({"configuration": config.to_dict(), "optimizer": "SGD fixed lr" if config.lr_gamma == 1 else "SGD + explicitly configured decay",
                           "loss": "TraceGraph_ELBO, explicit Gaussian observation",
                           "temporal_model": config.temporal_model,
+                          "experiment_mode": config.experiment_mode,
+                          "checkpoint_selection": config.selection,
+                          "selection_threshold_policy": config.selection_threshold_policy,
+                          "dropout_position": "after FC1" if config.layout == "paper_table1" else "legacy before FC1",
                           "score_unit": "frame" if config.temporal_model == "none" else "clip/video",
                           "dataset_roles": ["train", "validation", "test"],
                           "threshold": "manual validation inspection; scoring can run first",
@@ -90,7 +100,7 @@ def main(argv=None):
     from . import workflows
     if command == "train":
         args["config"] = Config.load(args["config"])
-        for name in ("device", "seed", "observation_precision", "target_value"):
+        for name in ("device", "seed", "observation_precision", "target_value", "experiment_mode"):
             value = args.pop(name)
             if value is not None:
                 setattr(args["config"], name, value)
@@ -104,7 +114,10 @@ def main(argv=None):
         args["scores_path"] = args.pop("scores")
         args["output"] = args.pop("out")
         command = "set_threshold"
-    if command == "evaluate":
+    if command == "select-checkpoint":
+        from .selection import finalize_manual_selection
+        result = finalize_manual_selection(**args)
+    elif command == "evaluate":
         from .metrics import evaluate
         result = evaluate(**args)
     elif command in ("plot-scores", "compare-results"):

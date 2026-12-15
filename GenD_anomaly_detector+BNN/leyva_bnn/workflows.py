@@ -4,6 +4,7 @@ import json
 import math
 import os
 import random
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -14,6 +15,9 @@ from torch.utils.data import DataLoader, Dataset
 
 from .data import Observations, feature_contract, read_manifest, sha256
 from .engine import Engine
+from .experiment_contract import training_contract
+from .selection import select_checkpoint, validation_accuracy, save_manual_candidate
+from .provenance import BINDINGS, scoring_provenance
 from .temporal import frame_index, sequence_layout
 
 
@@ -48,7 +52,8 @@ def train(config, manifest, out, features=None, metadata=None, image_root=None):
         return train_video(config, manifest, out, features, metadata, image_root)
     config.validate(training=True)
     rows = read_manifest(manifest)
-    # Fake validation rows are available for score plots/manual thresholds, never the ELBO.
+    execution_contract = training_contract(config, rows)
+    # Fake validation observations may select checkpoints by accuracy, never update q.
     sets = {split: [r for r in rows if r["split"] == split and r["label"] == "real"]
             for split in ("train", "validation")}
     if not all(sets.values()):
@@ -61,6 +66,15 @@ def train(config, manifest, out, features=None, metadata=None, image_root=None):
     elif features is not None:
         raise ValueError("Paper CNN consumes pixels, not GenD caches")
     datasets = {k: Observations(v, config, values, image_root) for k, v in sets.items()}
+    accuracy_rows = [r for r in rows if r["split"] == "validation"]
+    accuracy_loader = None
+    if config.selection == "validation_accuracy":
+        if {r["label"] for r in accuracy_rows} != {"real", "fake"}:
+            raise ValueError("Validation accuracy selection needs both real and fake validation members")
+        accuracy_dataset = Observations(accuracy_rows, replace(config, target_mode="constant", target_value=0.),
+                                        values, image_root)
+        accuracy_loader = DataLoader(accuracy_dataset, batch_size=config.batch_size, shuffle=False,
+                                     drop_last=False, num_workers=0)
     # Validate all TRAIN/VALIDATION targets before creating an output directory or updating parameters.
     for split in sets:
         for row in sets[split]:
@@ -83,13 +97,21 @@ def train(config, manifest, out, features=None, metadata=None, image_root=None):
                     "protocol": "train_validation_test_manual_threshold_v1",
                     "validation_loss_labels": "real only; fake validation rows are scoring-only",
                     "validation_fake_observations": sum(r["split"] == "validation" and r["label"] == "fake" for r in rows),
+                    "checkpoint_selection": config.selection,
+                    "selection_threshold_policy": config.selection_threshold_policy,
+                    "selection_threshold": config.selection_threshold,
+                    "selection_score_unit": "frame" if values is not None else "image",
+                    "final_threshold": "one human validation threshold shared across saved epoch candidates; never optimized automatically",
                     "drop_last": False, "loss": "Pyro TraceGraph_ELBO with observed scalar Gaussian",
                     "elbo_reduction": config.elbo_reduction,
                     "logged_loss_unit": "negative ELBO per observation; no second division when already normalized",
                     "fidelity": "explicit reconstruction, not author-confirmed complete replication"}
+    registration.update(execution_contract)
     write_json(out / "registration.json", registration)
     engine = Engine(config)
-    best, best_epoch, history = float("inf"), 0, []
+    deferred = config.selection == "validation_accuracy" and config.selection_threshold_policy == "deferred_manual"
+    best, best_objective, best_accuracy, best_epoch, history = None, None, None, 0, []
+    previous_accuracy = None
     for epoch in range(1, config.epochs + 1):
         total, seen, batch_count = 0.0, [], 0
         rates = engine.learning_rates() or [config.learning_rate]
@@ -102,6 +124,9 @@ def train(config, manifest, out, features=None, metadata=None, image_root=None):
             raise RuntimeError("An epoch did not cover every training observation exactly once")
         before = engine.updates
         objective = engine.evaluate_dataset(loaders["validation"], len(datasets["validation"]), seed=config.seed + 100)
+        accuracy = (save_manual_candidate(engine, out, epoch, objective, accuracy_loader, accuracy_rows, registration)
+                    if deferred else validation_accuracy(engine, accuracy_loader, accuracy_rows)
+                    if accuracy_loader is not None else {})
         if engine.updates != before or not math.isfinite(objective):
             raise RuntimeError("Validation updated parameters or returned nonfinite loss")
         engine.finish_epoch(epoch)
@@ -110,17 +135,30 @@ def train(config, manifest, out, features=None, metadata=None, image_root=None):
                   "unique_observations_seen": len(set(seen)), "batches": batch_count,
                   "learning_rate_used": rates[0], "optimizer_updates": engine.updates,
                   "scheduler_steps": engine.scheduler_steps}
+        record.update(accuracy)
+        if "validation_accuracy" in accuracy:
+            record["accuracy_gain_at_least_one_percentage_point_from_previous"] = (
+                previous_accuracy is not None and accuracy["validation_accuracy"] - previous_accuracy >= .01)
+            previous_accuracy = accuracy["validation_accuracy"]
         history.append(record)
-        if objective < best - config.min_delta:
-            best, best_epoch = objective, epoch
-            engine.save(out / "best.pt", {"epoch": epoch, "validation_loss": best, "registration": registration})
+        selection_value, improved = (None, False) if deferred else select_checkpoint(config, objective, accuracy, best)
+        if improved:
+            best, best_objective, best_epoch = selection_value, objective, epoch
+            best_accuracy = accuracy.get("validation_accuracy")
+            engine.save(out / "best.pt", dict(accuracy, epoch=epoch, validation_loss=objective,
+                        selection=config.selection, selection_value=best, selection_complete=True, registration=registration))
         write_rows(out / "history.csv", history)
         print(json.dumps(record), flush=True)
         if config.patience is not None and epoch - best_epoch >= config.patience:
             break
-    engine.save(out / "last.pt", {"epoch": epoch, "registration": registration})
-    result = {"epochs_run": epoch, "best_epoch": best_epoch, "selection": "genuine validation ELBO only",
-              "validation_loss": best, "updates": engine.updates, "complete_epochs": True}
+    engine.save(out / "last.pt", {"epoch": epoch, "selection_complete": False, "registration": registration})
+    result = {"epochs_run": epoch, "best_epoch": None if deferred else best_epoch, "selection": config.selection,
+              "selection_value": best, "validation_loss": best_objective, "validation_accuracy": best_accuracy,
+              "experiment_mode": config.experiment_mode,
+              "selection_complete": not deferred,
+              "status": "awaiting_manual_validation_threshold" if deferred else "selected",
+              "formal_result_eligible": execution_contract["formal_result_eligible"] and not deferred,
+              "updates": engine.updates, "complete_epochs": True}
     write_json(out / "completion.json", result)
     return result
 
@@ -189,6 +227,8 @@ def predict(checkpoint, manifest, out, split="validation", features=None, metada
         raise ValueError("Predict validation or test; development/calibration roles were removed")
     engine, saved = Engine.load(checkpoint, device)
     config = engine.config
+    if split == "test" and config.experiment_mode == "formal" and not saved.get("selection_complete"):
+        raise ValueError("Formal test scoring requires a completed manual accuracy checkpoint selection")
     if draws is not None:
         config.prediction_draws = draws
     if score_kind is not None:
@@ -219,6 +259,7 @@ def predict(checkpoint, manifest, out, split="validation", features=None, metada
         sampled.extend(result.pop("draws").T.numpy())
         for j, index in enumerate(indices.tolist()):
             scores.append(dict(rows[index], frame_index=frame_index(rows[index]), score_unit="frame",
+                               experiment_mode=config.experiment_mode,
                                **{k: float(v[j]) for k, v in result.items()}))
     write_rows(out / "frame_scores.csv", scores)
     sequences, summaries = sequence_layout(scores)
@@ -232,6 +273,7 @@ def predict(checkpoint, manifest, out, split="validation", features=None, metada
     np.savez(out / "frame_sequences.npz", **sequences)
     write_rows(out / "video_sequences.csv", summaries)
     write_json(out / "scoring.json", {"checkpoint_sha256": sha256(checkpoint), "config": config.to_dict(),
+                                     "experiment_mode": config.experiment_mode,
                                      "temporal_reduction": "none", "score_unit": "frame",
                                      "mc_expectation_axis": "weight_draws_only",
                                      "score_kind": config.score_kind, "prediction_draws": config.prediction_draws,
@@ -266,11 +308,10 @@ def set_threshold(scores_path, output, threshold, note=""):
               "selection": "manual_validation_inspection", "selection_split": "validation",
               "labels_inspected": sorted({r["label"] for r in rows}), "score_unit": unit,
               "note": note, "validation_scores_sha256": sha256(scores_path), "samples": len(values)}
-    sidecar = Path(scores_path).parent / "scoring.json"
-    if sidecar.exists():
-        scoring = json.loads(sidecar.read_text(encoding="utf-8-sig"))
-        for key in ("checkpoint_sha256", "score_kind", "prediction_draws", "draw_seed", "observation_precision"):
-            if key in scoring:
-                result[key] = scoring[key]
+    scoring = scoring_provenance(scores_path, rows)
+    result["experiment_mode"] = rows[0].get("experiment_mode", "diagnostic")
+    for key in BINDINGS:
+        if key in scoring:
+            result[key] = scoring[key]
     write_json(output, result)
     return result

@@ -39,5 +39,6 @@
   "clip_policy": "single_window",
   "elbo_reduction": "per_observation",
   "temporal_output_normalization": "layer_norm_unit",
-  "temporal_norm_eps": 1e-05
+  "temporal_norm_eps": 1e-05,
+  "experiment_mode": "diagnostic"
 }

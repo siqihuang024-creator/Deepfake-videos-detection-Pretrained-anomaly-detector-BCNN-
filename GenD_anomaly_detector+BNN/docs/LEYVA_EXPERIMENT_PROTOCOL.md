@@ -2,6 +2,8 @@
 
 # Leyva实验结果对应与三角色协议
 
+> 新选模流程见[PAPER_ALIGNMENT_UPDATE](PAPER_ALIGNMENT_UPDATE_2026-12-15.md)：不再按真实验证ELBO选best，改为保存各轮候选，人工确定一个统一验证阈值后按accuracy至少改善1个百分点选模。下文旧ELBO选模条目保留历史语境。
+
 论文：Leyva et al., Data-agnostic Face Image Synthesis Detection using Bayesian CNNs, Pattern Recognition Letters 183 (2024), 64-70, DOI 10.1016/j.patrec.2024.04.008。本次重读PDF第3-6页，检查实验正文、表2/3、图3/4；核对作者Main.py、LIB_BCNN_stable.py及其他Python文件。原始文件不修改。
 
 ## 原文与当前实现

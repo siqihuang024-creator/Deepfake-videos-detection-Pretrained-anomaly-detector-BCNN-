@@ -2,6 +2,8 @@
 
 # Stable/Leyva方法复核与执行边界
 
+> 后续用户指定的当前执行变更见[PAPER_ALIGNMENT_UPDATE](PAPER_ALIGNMENT_UPDATE_2026-12-15.md)：FC1后Dropout、人工统一阈值的验证accuracy选模。本页保留此前审计事实，不覆盖后续决定。
+
 > 来源/历史核对记录：当前执行设计以[统一实验计划](FRAME_VOTING_BASELINE_PLAN_2026-12-14.md)为准。本文旧限制、较早待定状态不覆盖该计划的最新决定。
 
 日期：2026-12-14。仅源码/论文核对与计划澄清，没有改动运行Python或训练配置，没有训练新模型。

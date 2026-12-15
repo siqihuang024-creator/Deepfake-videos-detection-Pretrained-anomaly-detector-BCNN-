@@ -102,4 +102,16 @@ def feature_contract(array_path, metadata_path, manifest_path, config):
     features = np.load(str(array_path), mmap_mode="r", allow_pickle=False)
     if features.ndim != 2 or features.shape[1] != config.input_dim or features.dtype != np.float32:
         raise ValueError("Expected float32 Nx1024 features")
+    if config.input_adapter_profile == "gend_frame_l2_v1":
+        adapter = metadata.get("input_adapter", {})
+        required = {"kind": "l2_per_frame_v1", "eps": 1e-12, "stage": "GenD features before frame BNN",
+                    "fitted_parameters": False, "source_normalization": "none"}
+        if any(adapter.get(key) != value for key, value in required.items()) or any(
+                not adapter.get(key) for key in ("source_features_sha256", "source_metadata_sha256", "script_sha256")):
+            raise ValueError("Registered L2 adapter provenance missing or incompatible")
+        for start in range(0, len(features), 4096):
+            block = np.asarray(features[start:start+4096], dtype=np.float64)
+            norms = np.linalg.norm(block, axis=1)
+            if not np.isfinite(block).all() or not np.allclose(norms, 1., rtol=1e-5, atol=1e-6):
+                raise ValueError("Registered L2 cache must contain finite unit-norm vectors")
     return features, metadata

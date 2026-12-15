@@ -6,10 +6,8 @@ from pathlib import Path
 
 from .data import sha256
 from .metrics import read_scores
+from .provenance import BINDINGS, check_decision_bindings, scoring_provenance
 from .workflows import new_directory, write_json, write_rows
-
-
-BINDINGS = ("checkpoint_sha256", "score_kind", "prediction_draws", "draw_seed", "observation_precision")
 
 
 def vote_videos(scores, decision, out, expected_frames=32, sampling_policy="consecutive"):
@@ -34,11 +32,9 @@ def aggregate_videos(scores, out, decision=None, expected_frames=32, sampling_po
     threshold = float(rule["threshold"]) if rule is not None else None
     if threshold is not None and not math.isfinite(threshold):
         raise ValueError("Invalid frame threshold")
-    sidecar = Path(scores).parent / "scoring.json"
-    scoring = json.loads(sidecar.read_text(encoding="utf-8-sig")) if sidecar.exists() else {}
-    for key in BINDINGS:
-        if rule is not None and key in scoring and scoring[key] != rule.get(key):
-            raise ValueError("Threshold scoring provenance mismatch: " + key)
+    scoring = scoring_provenance(scores, rows)
+    if rule is not None:
+        check_decision_bindings(scoring, rule)
     groups = OrderedDict()
     for row in rows:
         groups.setdefault(row["video_id"], []).append(row)
@@ -70,6 +66,7 @@ def aggregate_videos(scores, out, decision=None, expected_frames=32, sampling_po
         record = {k: v for k, v in members[0].items() if k in
                   ("source_id", "label", "split", "track_id", "dataset", "method", "engine", "condition", "condition_value")}
         record.update(sample_id=video, video_id=video, score_unit="video", frames=expected_frames,
+                      experiment_mode=members[0].get("experiment_mode", "diagnostic"),
                       first_frame_index=indices[0], last_frame_index=indices[-1],
                       first_to_last_seconds=times[-1]-times[0])
         means.append(dict(record, genuine_score=sum(values)/expected_frames, aggregation="mean frame score"))
@@ -83,6 +80,7 @@ def aggregate_videos(scores, out, decision=None, expected_frames=32, sampling_po
     if votes:
         write_rows(out / "video_vote_scores.csv", votes)
     provenance = {"split": rows[0]["split"], "score_unit": "video", "high_score": "real",
+                  "experiment_mode": rows[0].get("experiment_mode", "diagnostic"),
                   "videos": len(means), "expected_frames": expected_frames, "sampling_policy": sampling_policy,
                   "frame_threshold": threshold, "threshold_sha256": sha256(decision) if decision is not None else None,
                   "frame_scores_sha256": sha256(scores),

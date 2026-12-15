@@ -1,0 +1,242 @@
+{
+  "git_head": "c8fa9cb",
+  "configs": {
+    "gend_cnn1d.json": {
+      "architecture": "gend_features",
+      "layout": "author_stable",
+      "prior_mean": 0.0,
+      "prior_precision": 1.0,
+      "observation_precision": 1.0,
+      "target_mode": "constant",
+      "target_value": 1.0,
+      "learning_rate": 0.001,
+      "temporal_learning_rate": null,
+      "lr_gamma": 1.0,
+      "loss_scaling": "dataset_plate",
+      "elbo_reduction": "per_observation",
+      "feature_normalization": "none",
+      "temporal_model": "cnn1d",
+      "temporal_output_normalization": "none",
+      "gradient_clip_norm_per_tensor": null,
+      "selection": "validation_elbo",
+      "score_kind": "mean_output"
+    },
+    "gend_cnn1d_ln_pilot.json": {
+      "architecture": "gend_features",
+      "layout": "author_stable",
+      "prior_mean": 0.0,
+      "prior_precision": 1.0,
+      "observation_precision": 1.0,
+      "target_mode": "constant",
+      "target_value": 1.0,
+      "learning_rate": 0.0001,
+      "temporal_learning_rate": null,
+      "lr_gamma": 1.0,
+      "loss_scaling": "dataset_plate",
+      "elbo_reduction": "per_observation",
+      "feature_normalization": "none",
+      "temporal_model": "cnn1d",
+      "temporal_output_normalization": "layer_norm_unit",
+      "gradient_clip_norm_per_tensor": null,
+      "selection": "validation_elbo",
+      "score_kind": "mean_output"
+    },
+    "gend_finetuned.json": {
+      "architecture": "gend_features",
+      "layout": "author_stable",
+      "prior_mean": 0.0,
+      "prior_precision": 1.0,
+      "observation_precision": 1.0,
+      "target_mode": "constant",
+      "target_value": 1.0,
+      "learning_rate": 0.001,
+      "temporal_learning_rate": null,
+      "lr_gamma": 1.0,
+      "loss_scaling": "dataset_plate",
+      "elbo_reduction": "per_observation",
+      "feature_normalization": "none",
+      "temporal_model": "none",
+      "temporal_output_normalization": "none",
+      "gradient_clip_norm_per_tensor": null,
+      "selection": "validation_elbo",
+      "score_kind": "mean_output"
+    },
+    "gend_tcn.json": {
+      "architecture": "gend_features",
+      "layout": "author_stable",
+      "prior_mean": 0.0,
+      "prior_precision": 1.0,
+      "observation_precision": 1.0,
+      "target_mode": "constant",
+      "target_value": 1.0,
+      "learning_rate": 0.001,
+      "temporal_learning_rate": null,
+      "lr_gamma": 1.0,
+      "loss_scaling": "dataset_plate",
+      "elbo_reduction": "per_observation",
+      "feature_normalization": "none",
+      "temporal_model": "tcn",
+      "temporal_output_normalization": "none",
+      "gradient_clip_norm_per_tensor": null,
+      "selection": "validation_elbo",
+      "score_kind": "mean_output"
+    },
+    "gend_tcn_ln_pilot.json": {
+      "architecture": "gend_features",
+      "layout": "author_stable",
+      "prior_mean": 0.0,
+      "prior_precision": 1.0,
+      "observation_precision": 1.0,
+      "target_mode": "constant",
+      "target_value": 1.0,
+      "learning_rate": 0.0001,
+      "temporal_learning_rate": null,
+      "lr_gamma": 1.0,
+      "loss_scaling": "dataset_plate",
+      "elbo_reduction": "per_observation",
+      "feature_normalization": "none",
+      "temporal_model": "tcn",
+      "temporal_output_normalization": "layer_norm_unit",
+      "gradient_clip_norm_per_tensor": null,
+      "selection": "validation_elbo",
+      "score_kind": "mean_output"
+    },
+    "gend_temporal_mean.json": {
+      "architecture": "gend_features",
+      "layout": "author_stable",
+      "prior_mean": 0.0,
+      "prior_precision": 1.0,
+      "observation_precision": 1.0,
+      "target_mode": "constant",
+      "target_value": 1.0,
+      "learning_rate": 0.001,
+      "temporal_learning_rate": null,
+      "lr_gamma": 1.0,
+      "loss_scaling": "dataset_plate",
+      "elbo_reduction": "per_observation",
+      "feature_normalization": "none",
+      "temporal_model": "mean",
+      "temporal_output_normalization": "none",
+      "gradient_clip_norm_per_tensor": null,
+      "selection": "validation_elbo",
+      "score_kind": "mean_output"
+    },
+    "gend_temporal_mean_ln_pilot.json": {
+      "architecture": "gend_features",
+      "layout": "author_stable",
+      "prior_mean": 0.0,
+      "prior_precision": 1.0,
+      "observation_precision": 1.0,
+      "target_mode": "constant",
+      "target_value": 1.0,
+      "learning_rate": 0.0001,
+      "temporal_learning_rate": null,
+      "lr_gamma": 1.0,
+      "loss_scaling": "dataset_plate",
+      "elbo_reduction": "per_observation",
+      "feature_normalization": "none",
+      "temporal_model": "mean",
+      "temporal_output_normalization": "layer_norm_unit",
+      "gradient_clip_norm_per_tensor": null,
+      "selection": "validation_elbo",
+      "score_kind": "mean_output"
+    },
+    "paper_cnn_reference.json": {
+      "architecture": "paper_cnn",
+      "layout": "paper_table1",
+      "prior_mean": 0.0,
+      "prior_precision": 1.0,
+      "observation_precision": 1.0,
+      "target_mode": "constant",
+      "target_value": 1.0,
+      "learning_rate": 0.001,
+      "temporal_learning_rate": null,
+      "lr_gamma": 1.0,
+      "loss_scaling": "dataset_plate",
+      "elbo_reduction": "per_observation",
+      "feature_normalization": "none",
+      "temporal_model": "none",
+      "temporal_output_normalization": "none",
+      "gradient_clip_norm_per_tensor": null,
+      "selection": "validation_elbo",
+      "score_kind": "mean_output"
+    }
+  },
+  "normalized_trace": {
+    "fc1_weight": {
+      "observed": false,
+      "event_shape": [
+        512,
+        1024
+      ],
+      "batch_shape": [],
+      "scale": 0.1
+    },
+    "fc1_bias": {
+      "observed": false,
+      "event_shape": [
+        512
+      ],
+      "batch_shape": [],
+      "scale": 0.1
+    },
+    "out_weight": {
+      "observed": false,
+      "event_shape": [
+        1,
+        512
+      ],
+      "batch_shape": [],
+      "scale": 0.1
+    },
+    "out_bias": {
+      "observed": false,
+      "event_shape": [
+        1
+      ],
+      "batch_shape": [],
+      "scale": 0.1
+    },
+    "obs": {
+      "observed": true,
+      "event_shape": [],
+      "batch_shape": [
+        2
+      ],
+      "scale": 0.5
+    }
+  },
+  "pilot_marked_rows_pass_general_manifest_reader": true,
+  "score_without_provenance_sidecar_accepted": true,
+  "validation_objective": "mean_q negative log likelihood + sampled KL(q||p)/N_validation; not posterior predictive NLL",
+  "formal_fit_objective": "mean_train negative log likelihood + KL(q||p)/N_train",
+  "observed_likelihood": true,
+  "parameter_families": "four global diagonal Gaussian tensor sites; biases included",
+  "code_changed": false,
+  "real_bnn_updates": 0,
+  "final_test_read": false,
+  "verification": {
+    "tests_run": 69,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "passed": true,
+    "device": "CPU",
+    "seconds": 47.4683792591095,
+    "real_dataset_training": false,
+    "final_test_read": false
+  },
+  "source_sha256": {
+    "leyva_bnn/models.py": "4032cfc4b30e573c8ab27868d23f0d6ff4fd630ff2e30657773f4bd527041e89",
+    "leyva_bnn/engine.py": "0aaec0c5fc72aef4388f1fd8edee8967d9320610b85845241b1a43229cf4aca6",
+    "leyva_bnn/config.py": "41947554cfa49615233a7a48eed873ff2e738508b03ab5de736b06b6330e0598",
+    "leyva_bnn/workflows.py": "47b8bab06cfb666411e5c5c3138aace1da66908a672722059ba352f6138c5fd3",
+    "leyva_bnn/video_workflows.py": "ec39c635895a28ad2189b84897808641e0ef07927d61319452e5473b7a57772a",
+    "leyva_bnn/temporal_encoder.py": "a0df996bb3da8ed0eefc158533f4de470387f3f2baea61427677055bc09d8b4d",
+    "leyva_bnn/metrics.py": "5a0931ef12b754703589b70dd75df098eb2f217370ae13588dcd8bc4cbec1524",
+    "leyva_bnn/voting.py": "c7ddc68dc33800c5be4b5af883cd158ae4aaef9ff8aa0c42cf92d1d36355db09",
+    "leyva_bnn/data.py": "2626a34d11deb8a5c1fb24577cec06ff8a0f643afe4da13d75a2afd2c1fb02f0"
+  },
+  "paper_sha256": "412dec59052093cbf947488f3216279ce9a9626123bc94624e9c39a67f177133",
+  "stable_sha256": "53ea68439b4876f7d4c14ef1e9165920ea59608eb1053fc65ca6d102506a8b88"
+}
