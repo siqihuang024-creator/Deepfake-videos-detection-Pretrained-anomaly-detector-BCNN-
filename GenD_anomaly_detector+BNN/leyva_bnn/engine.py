@@ -11,6 +11,8 @@ import torch
 from .config import Config
 from .models import BayesianDetector
 
+TEMPORAL_PREFIX = "temporal_encoder."
+
 
 def load_torch(path, device="cpu"):
     # Checkpoints are trusted local artifacts; modern torch changed weights_only's default.
@@ -33,9 +35,17 @@ class Engine:
         clip = (None if config.gradient_clip_norm_per_tensor is None else
                 {"clip_norm": float(config.gradient_clip_norm_per_tensor)})
         # Pyro applies this norm limit to EACH parameter tensor, not one global norm.
+        def optim_args(param_name):
+            # Pyro passes normalized names, e.g. "temporal_encoder.blocks.0.net.0.weight".
+            # Only the temporal encoder may use its own rate; the BNN head always uses learning_rate.
+            lr = config.learning_rate
+            if config.temporal_learning_rate is not None and param_name.startswith(TEMPORAL_PREFIX):
+                lr = float(config.temporal_learning_rate)
+            return {"lr": lr, "momentum": 0.0, "weight_decay": 0.0}
+
         self.optimizer = pyro.optim.ExponentialLR({
             "optimizer": torch.optim.SGD,
-            "optim_args": {"lr": config.learning_rate, "momentum": 0.0, "weight_decay": 0.0},
+            "optim_args": optim_args,
             "gamma": config.lr_gamma,
         }, clip_args=clip)
         self.elbo = TraceGraph_ELBO(num_particles=config.elbo_particles)
@@ -83,6 +93,18 @@ class Engine:
 
     def learning_rates(self):
         return sorted({float(o.optimizer.param_groups[0]["lr"]) for o in self.optimizer.optim_objs.values()})
+
+    def learning_rates_by_group(self):
+        """Actual SGD rates: {"bnn_head": [...], "temporal_encoder": [...]} (other trainable modules as named)."""
+        groups = {}
+        with self.active():
+            store = pyro.get_param_store()
+            for param, optim in self.optimizer.optim_objs.items():
+                name = store.param_name(param).replace("$$$", ".")
+                group = ("temporal_encoder" if name.startswith(TEMPORAL_PREFIX) else
+                         "bnn_head" if name.startswith("variational_head.") else name.split(".")[0])
+                groups.setdefault(group, set()).add(float(optim.optimizer.param_groups[0]["lr"]))
+        return {k: sorted(v) for k, v in sorted(groups.items())}
 
     def loss_per_observation(self, loss, batch_size, total_size):
         """SVI already returns a mean under per_observation: NEVER divide it twice."""

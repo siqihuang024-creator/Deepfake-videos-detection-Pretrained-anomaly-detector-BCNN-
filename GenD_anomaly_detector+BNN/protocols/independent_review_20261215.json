@@ -1,0 +1,130 @@
+{
+  "scope": "independent review only; production model/configs/preprocessing and prior code bundle not modified",
+  "verification": {
+    "tests_run": 65,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "passed": true,
+    "device": "CPU",
+    "seconds": 50.71410012245178,
+    "real_dataset_training": false,
+    "final_test_read": false
+  },
+  "reviewed_files_sha256": {
+    "leyva_bnn/config.py": "41947554cfa49615233a7a48eed873ff2e738508b03ab5de736b06b6330e0598",
+    "leyva_bnn/engine.py": "0aaec0c5fc72aef4388f1fd8edee8967d9320610b85845241b1a43229cf4aca6",
+    "leyva_bnn/video_workflows.py": "ec39c635895a28ad2189b84897808641e0ef07927d61319452e5473b7a57772a",
+    "tests/test_temporal_learning_rate.py": "cc68c98a3be88ed8c914621c38c43bf6aaa67f82be907265a2cee6c8374753a9"
+  },
+  "correlated_input_probe": [
+    {
+      "seed": 42,
+      "target_cosine": 0.0,
+      "measured_cosine": 1.465449071904097e-05,
+      "finite_steps": 200,
+      "first": 1239.9144287109375,
+      "last": 1205.8203125
+    },
+    {
+      "seed": 42,
+      "target_cosine": 0.5,
+      "measured_cosine": 0.5000073428445172,
+      "finite_steps": 200,
+      "first": 1116.56787109375,
+      "last": 1707.697998046875
+    },
+    {
+      "seed": 42,
+      "target_cosine": 0.92,
+      "measured_cosine": 0.9200011677476019,
+      "failed_step": 10,
+      "error": "FloatingPointError: guide std zero"
+    },
+    {
+      "seed": 42,
+      "target_cosine": 0.99,
+      "measured_cosine": 0.9900001466953372,
+      "failed_step": 10,
+      "error": "FloatingPointError: Nonfinite ELBO or parameter: inspect source-style initialization/scaling"
+    },
+    {
+      "seed": 43,
+      "target_cosine": 0.0,
+      "measured_cosine": -2.7007710022798616e-05,
+      "finite_steps": 200,
+      "first": 2702.56201171875,
+      "last": 1083.132080078125
+    },
+    {
+      "seed": 43,
+      "target_cosine": 0.5,
+      "measured_cosine": 0.49998647896309256,
+      "finite_steps": 200,
+      "first": 4892.5234375,
+      "last": 323.4406433105469
+    },
+    {
+      "seed": 43,
+      "target_cosine": 0.92,
+      "measured_cosine": 0.9199978245396749,
+      "failed_step": 9,
+      "error": "FloatingPointError: Nonfinite ELBO or parameter: inspect source-style initialization/scaling"
+    },
+    {
+      "seed": 43,
+      "target_cosine": 0.99,
+      "measured_cosine": 0.9899997287882792,
+      "failed_step": 8,
+      "error": "FloatingPointError: guide std zero"
+    }
+  ],
+  "initial_temporal_geometry_probe": [
+    {
+      "model": "gend_temporal_mean",
+      "norm": "none",
+      "output_mean_norm": 0.17627352476119995,
+      "average_output_cosine": -0.001898328985946677
+    },
+    {
+      "model": "gend_temporal_mean",
+      "norm": "layer_norm_unit",
+      "output_mean_norm": 0.867046058177948,
+      "average_output_cosine": -0.0018638246253944945
+    },
+    {
+      "model": "gend_cnn1d",
+      "norm": "none",
+      "output_mean_norm": 1.9996899366378784,
+      "average_output_cosine": 0.99962810035065
+    },
+    {
+      "model": "gend_cnn1d",
+      "norm": "layer_norm_unit",
+      "output_mean_norm": 0.9987207055091858,
+      "average_output_cosine": 0.9996280091185077
+    },
+    {
+      "model": "gend_tcn",
+      "norm": "none",
+      "output_mean_norm": 1.9961626529693604,
+      "average_output_cosine": 0.9996262917782814
+    },
+    {
+      "model": "gend_tcn",
+      "norm": "layer_norm_unit",
+      "output_mean_norm": 0.9987162351608276,
+      "average_output_cosine": 0.9996262145236133
+    }
+  ],
+  "probe_code_sha256": "421ef1d40a1fcf0873af20ad2dd4ebfc2063ac13d9ad22eae1df3c155fa1f1df",
+  "environment": {
+    "python": "3.7.7",
+    "torch": "1.13.1+cu117",
+    "pyro": "1.8.6",
+    "device": "cpu"
+  },
+  "real_feature_geometry_measured": false,
+  "real_dataset_training": false,
+  "bundle_sha256": "08669399e2bb96c9307caa8e694cf3ebec8a9d17142087142b3027fc018ad467"
+}

@@ -2,13 +2,13 @@
   "updated": "2026-12-15",
   "status": "core_corrected_cpu_verified_real_training_not_run",
   "verification": {
-    "tests_run": 56,
+    "tests_run": 61,
     "failures": 0,
     "errors": 0,
     "skipped": 0,
     "passed": true,
     "device": "CPU",
-    "seconds": 106.33765029907227,
+    "seconds": 46.404048681259155,
     "real_dataset_training": false,
     "final_test_read": false
   },
@@ -59,7 +59,7 @@
     "leyva_bnn/video_data.py": "18fd9fb512ea20acd374a63a6d8c47df8ea0626dac0c5822d67b9bc64dce69ca",
     "leyva_bnn/video_workflows.py": "5d61a5d2cebebe9b325f10fa0617b3388f398a885b365f40da6d5b8ac552c047",
     "leyva_bnn/voting.py": "c7ddc68dc33800c5be4b5af883cd158ae4aaef9ff8aa0c42cf92d1d36355db09",
-    "leyva_bnn/workflows.py": "df5d50a1aa0d7859180c63ba336f2646e297e1ba9769affa958e4fea842a0af7",
+    "leyva_bnn/workflows.py": "47b8bab06cfb666411e5c5c3138aace1da66908a672722059ba352f6138c5fd3",
     "configs/gend_cnn1d.json": "925b51fa20353366f628983108b15effd6e056ab2b20248dce5415d696ea6480",
     "configs/gend_cnn1d_ln_pilot.json": "4986d3ed0c8897885ff601b3910166472d332160618a7fd11e12703ebcfee56c",
     "configs/gend_finetuned.json": "6a610e4c82f093fa42a20e363e0c2e4e5b87a5e5e70a0b85afdf9dc3a0605808",
@@ -68,18 +68,23 @@
     "configs/gend_temporal_mean.json": "5371d0daea2c92e6cff888b4f4ccfa8a90320ff49e4ca26baf65337a91efd89c",
     "configs/gend_temporal_mean_ln_pilot.json": "e33e3ae161b6fa08dcfc33676f7c990a82e717c65d97552a8b7a7b75f100e6d7",
     "configs/paper_cnn_reference.json": "d9e1eb51d8c01254f9dc322f1cb2c10e033731158076a9fd4af8d938ae077fd1",
+    "scripts/__init__.py": "9b91eda43301f34adc2fe2968200ca4237925fdbc031def070004a2162a707ed",
     "scripts/audit_sources.py": "2a000a6e4c41b2c11d780ee9d9b3cd3358cdff008f0854c17f340c77787cb1f4",
     "scripts/audit_video_timing.py": "991798b5ddb5d1b245d9ae25451ab7ecaf1b44e19a68ccda67dd92bdfa281c70",
+    "scripts/build_pilot_bundle.py": "99e8a02ff0d75baa6b585ba5a26d961cfae09f0d32e7e0a0f72e79220caba09d",
     "scripts/inspect_remote_datasets.py": "a276ea29aeebd7d8e3d533dda75bcadcb7d3e88375db1c54d9fa357a51bf3e0c",
     "scripts/locate_gend_checkpoint.py": "edaf8a639aaddb2a22d32e84ae863bcb00361a651445e864ab4ae02f99441fb9",
     "scripts/pilot_consecutive_faces.py": "41174b8b6684ed6c6aedb3ec8198f7b014b2c9e9a36bd22d063ce8757fb3d1ee",
     "scripts/prepare_previous_manifest.py": "6214e5729aa2aa6397463dfa6183d3f5aa2396bb00bce67d31408cf21411edef",
+    "scripts/real_feature_pilot.py": "ea1d64b0882723c25e70a9366c1efa96eb628b662e83ebd427d8e6d93dd1d489",
+    "scripts/setup_pilot_env.py": "7f41fbbb289444d392dec0f2fb8ccaf4e3b39dcb9b9caf0c3146c05c9a098fda",
     "scripts/stress_bnn.py": "9fd8d081c2b3187a5e3e97103ec17a652f185942620de6564706f2312e7fb23c",
     "scripts/verify_project.py": "38c55712307b1369188fad3285deca60670d8b242de7c7e57c01f84636e3951b",
     "tests/test_checkpoint_lookup.py": "13ba7c07b6167524f419a575922d73858ada6f8e18b9b615504d16ec5766263a",
     "tests/test_elbo_normalization.py": "cd9f0bbd3ae9c0ca75b6972b12054491bb0e5cfc4204b15cc6b5a8495657547b",
     "tests/test_face_pilot.py": "ca84e0b8bf2c7d67daafd2b7d65d6b357ff61b5508862f2eac5e7fb62d97fbf0",
     "tests/test_protocol_update.py": "0e9119658734e712a08081002f9319aff35fc27bd55551bd0170d24e64d2a0ce",
+    "tests/test_real_feature_pilot.py": "c739e04052fa5d3e8732c9d362666cccb75b241999a16b36c7c953f7bdbb2ee8",
     "tests/test_rebuild.py": "373f25170bacc6d5b48c214702982b732f9f5cde2306f682e6784eeb5fb39dd7",
     "tests/test_reporting.py": "09d15bf4f3f114206dd39b42cc4d8a51fd8bd020b9f990f1f91a508d0bb2e2d0",
     "tests/test_temporal_pilot.py": "7bd38239b8f70a073a97db220fe8ce5e145e30b4ec7c4d352cbd9f54d3a43085",
@@ -90,5 +95,18 @@
   "numeric_review": "docs/ELBO_NORMALIZATION_REVIEW_2026-12-15.md",
   "stress_report": "protocols/elbo_normalization_stress_20261215.json",
   "temporal_review": "docs/TEMPORAL_STABILITY_REVIEW_2026-12-15.md",
-  "temporal_readiness": "Original configs remain; 3 new pilot candidates passed 200-step synthetic checks, not real training"
+  "temporal_readiness": "Original configs remain; 3 new pilot candidates passed 200-step synthetic checks, not real training",
+  "feature_preflight_document": "docs/GPU_FEATURE_PREFLIGHT_2026-12-15.md",
+  "feature_preflight_status": "source bundle prepared locally; remote deps and extraction not yet run",
+  "reviewed_pilot_metadata_check": {
+    "videos": 48,
+    "successful_windows": 47,
+    "frames": 1504,
+    "frame_roles": {
+      "train:real": 512,
+      "validation:real": 256,
+      "validation:fake": 736
+    },
+    "remote_crop_pixels_checked_locally": false
+  }
 }

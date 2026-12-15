@@ -61,7 +61,11 @@ def train_video(config, manifest, out, features=None, metadata=None, image_root=
     best, best_epoch, history = float("inf"), 0, []
     for epoch in range(1, config.epochs + 1):
         total, seen, batches = 0.0, [], 0
-        rates = engine.learning_rates() or [config.learning_rate]
+        rates_by = engine.learning_rates_by_group()
+        head_rate = rates_by.get("bnn_head", [config.learning_rate])
+        temporal_rate = rates_by.get("temporal_encoder") or (
+            [] if config.temporal_model == "mean" else
+            [config.learning_rate if config.temporal_learning_rate is None else float(config.temporal_learning_rate)])
         for x, target, indices in loaders["train"]:
             loss = engine.step(x, target, len(datasets["train"]), indices)
             total += engine.loss_per_observation(loss, len(x), len(datasets["train"])) * len(x)
@@ -77,7 +81,10 @@ def train_video(config, manifest, out, features=None, metadata=None, image_root=
         record = {"epoch": epoch, "train_elbo_loss_per_observation": total / len(seen),
                   "validation_elbo_loss_per_observation": objective, "observations_seen": len(seen),
                   "unique_observations_seen": len(set(seen)), "batches": batches,
-                  "learning_rate_used": rates[0], "optimizer_updates": engine.updates,
+                  "learning_rate_used": head_rate[0],
+                  "bnn_head_learning_rate": head_rate[0],
+                  "temporal_encoder_learning_rate": temporal_rate[0] if temporal_rate else "",
+                  "optimizer_updates": engine.updates,
                   "scheduler_steps": engine.scheduler_steps}
         history.append(record)
         if objective < best - config.min_delta:

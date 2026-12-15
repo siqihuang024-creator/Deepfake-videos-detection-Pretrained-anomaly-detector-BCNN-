@@ -21,7 +21,7 @@
 
 ## CPU 验证
 
-执行 `python -B scripts/verify_project.py`：**56 项通过，0 失败、0 错误、0 跳过**。环境 Python 3.7.7、PyTorch 1.13.1+cu117、Pyro 1.8.6；设备 CPU。完整本地输出位于忽略的 work/verification.json；可提交的摘要见 protocols/implementation_status_20261215.json。
+执行 `python -B scripts/verify_project.py`：**61 项通过，0 失败、0 错误、0 跳过**。环境 Python 3.7.7、PyTorch 1.13.1+cu117、Pyro 1.8.6；设备 CPU。完整本地输出位于忽略的 work/verification.json；可提交的摘要见 protocols/implementation_status_20261215.json。
 
 覆盖原作者局部前向等价、Gaussian sample sites/观测梯度、SGD 更新与验证不更新、checkpoint 重载与跨批共同抽样、真实/伪造角色隔离、真实验证选模、mAP、源文件哈希；本轮额外检查：
 
@@ -54,3 +54,7 @@ Git 分发补充：项目 .gitattributes 禁止自动换行转换，以保持原
 ## Temporal follow-up
 
 The three new scaled-LayerNorm/lr1e-4 pilot configs each passed 200 synthetic steps (N6000, batch16); original raw CNN/TCN configs remain numerically unready. Current full suite: 56 passing tests. See [temporal review](TEMPORAL_STABILITY_REVIEW_2026-12-15.md). No real-data training or final evaluation has run.
+
+## Feature preflight preparation
+
+The selected remote GenD weight hash was verified; Pyro is missing in that environment. Five additional checks bring the current local suite to 61 tests. A source-only bundle and GPU feature preflight entry point are prepared; see GPU_FEATURE_PREFLIGHT_2026-12-15.md. No remote installation, GPU extraction or real BNN training has been claimed complete.

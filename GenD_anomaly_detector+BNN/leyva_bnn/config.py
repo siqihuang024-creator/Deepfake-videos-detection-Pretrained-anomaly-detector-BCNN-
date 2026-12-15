@@ -45,6 +45,9 @@ class Config:
     temporal_dropout: float = 0.1
     temporal_output_normalization: str = "none"
     temporal_norm_eps: float = 1e-5
+    # None: temporal encoder shares learning_rate. A number applies ONLY to the
+    # temporal encoder (between GenD and the BNN); the BNN head keeps learning_rate.
+    temporal_learning_rate: object = None
     gradient_clip_norm_per_tensor: object = None
     frame_sampling: str = "consecutive"
     clip_policy: str = "single_window"
@@ -107,6 +110,13 @@ class Config:
             raise ValueError("Temporal normalization does not apply to the frame baseline")
         if not math.isfinite(self.temporal_norm_eps) or self.temporal_norm_eps <= 0:
             raise ValueError("temporal_norm_eps must be finite and positive")
+        if self.temporal_learning_rate is not None:
+            if self.temporal_model not in ("cnn1d", "tcn"):
+                raise ValueError("temporal_learning_rate applies only to cnn1d/tcn encoders with parameters")
+            if (isinstance(self.temporal_learning_rate, bool)
+                    or not isinstance(self.temporal_learning_rate, (int, float))
+                    or not math.isfinite(self.temporal_learning_rate) or self.temporal_learning_rate <= 0):
+                raise ValueError("temporal_learning_rate must be a finite positive number or null")
         for name in ("sequence_length", "temporal_channels", "temporal_blocks", "temporal_kernel_size"):
             if type(getattr(self, name)) is not int or getattr(self, name) < 1:
                 raise ValueError(name + " must be a positive integer")

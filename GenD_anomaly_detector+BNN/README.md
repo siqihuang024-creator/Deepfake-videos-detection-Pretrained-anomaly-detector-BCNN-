@@ -91,3 +91,7 @@ srun --partition=batch --nodelist=hefest --gres=gpu:1 --cpus-per-task=2 --mem=16
 Original CNN/TCN configs remain numerical reference cases and are not ready for formal training. Plain LayerNorm or L2 alone did not pass the tested stress case. New separate configs `gend_temporal_mean_ln_pilot.json`, `gend_cnn1d_ln_pilot.json`, `gend_tcn_ln_pilot.json` use affine-free LayerNorm/sqrt(1024) and SGD lr=1e-4 for the entire temporal+BNN model. All three passed N=6000, batch16, 200 synthetic updates. This is a two-change pilot, not a pure normalization comparison. The raw frame baseline stays at lr=1e-3. See [temporal review](docs/TEMPORAL_STABILITY_REVIEW_2026-12-15.md).
 
 The immediate next step is a real-feature pilot using the already reviewed diagnostic windows: locate and hash-check the selected GenD weight with `scripts/locate_gend_checkpoint.py --project LEGACY_PROJECT`, then extract/check real features before training. Full-video/multiface preprocessing and formal manifests are still required before the actual experiment.
+
+## Real-feature preflight
+
+The locked GenD checkpoint has now been located and hash-verified remotely. The selected remote environment is missing Pyro. See [GPU feature preflight](docs/GPU_FEATURE_PREFLIGHT_2026-12-15.md) for the source-only transfer bundle and dependency/extraction entry points. This phase measures raw features from the 47 reviewed diagnostic windows, preserving the failed video in the ledger; BNN updates remain zero. Remote installation and GPU execution are pending. Current local CPU suite: 61 passing tests.

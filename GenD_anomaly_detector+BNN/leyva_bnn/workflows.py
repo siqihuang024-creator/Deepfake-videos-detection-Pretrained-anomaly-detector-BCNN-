@@ -126,7 +126,8 @@ def train(config, manifest, out, features=None, metadata=None, image_root=None):
 
 
 def extract(manifest, checkpoint, out, image_root=None, batch_size=32, device="cpu",
-            normalization="none", expected_sha256=None, split=None, degradation="none", severity=None):
+            normalization="none", expected_sha256=None, split=None, degradation="none", severity=None,
+            progress=False):
     from .gend import FineTunedGenD
     rows = read_manifest(manifest)
     if split is not None:
@@ -161,6 +162,8 @@ def extract(manifest, checkpoint, out, image_root=None, batch_size=32, device="c
             raise ValueError("Invalid GenD output")
         cache[offset:offset+len(batch)] = values
         offset += len(batch)
+        if progress and (offset==len(rows) or offset % 256 < len(batch)):
+            print("EXTRACT_PROGRESS: {}/{}".format(offset,len(rows)),flush=True)
     cache.flush()
     del cache
     output_rows = [dict(r, feature_index=i) for i, r in enumerate(rows)]
