@@ -84,6 +84,8 @@ def train(config, manifest, out, features=None, metadata=None, image_root=None):
                     "validation_loss_labels": "real only; fake validation rows are scoring-only",
                     "validation_fake_observations": sum(r["split"] == "validation" and r["label"] == "fake" for r in rows),
                     "drop_last": False, "loss": "Pyro TraceGraph_ELBO with observed scalar Gaussian",
+                    "elbo_reduction": config.elbo_reduction,
+                    "logged_loss_unit": "negative ELBO per observation; no second division when already normalized",
                     "fidelity": "explicit reconstruction, not author-confirmed complete replication"}
     write_json(out / "registration.json", registration)
     engine = Engine(config)

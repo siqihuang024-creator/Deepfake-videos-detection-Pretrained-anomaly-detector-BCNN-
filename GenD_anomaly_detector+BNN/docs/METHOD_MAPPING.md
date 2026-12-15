@@ -25,7 +25,7 @@
 | 训练数据 | 只真实样本 | GMM假样本validation调用svi.step | train仅real；validation允许真假，真实部分evaluate_loss，全部可评分/人工阈值；test不选模 |
 | 选模/早停 | 用accuracy，描述还涉及test/validation差6% | stable没有对应完整流程，GMM按假真分数比 | 独立真validation ELBO选模，默认无早停；明确协议改动 |
 | 初始化 | 卷积Xavier | stable没有显式Xavier | 原始CNN对照显式Xavier；GenD使用既有微调参数 |
-| 训练归一化 | 未说明小批似然缩放细节 | svi.step后除batch仅改日志，不改梯度 | 默认dataset_plate按N/B放大似然，全局KL一次；author_batch只保留显式历史对照 |
+| 训练归一化 | 未说明小批似然缩放细节 | svi.step后除batch仅改日志，不改梯度 | 默认dataset_plate先按N/B放大似然，再整体model/guide除N；比例不变，lr作用于平均目标；author_batch仅显式历史对照 |
 
 ## 为什么不把 GMM 当作论文主方法
 

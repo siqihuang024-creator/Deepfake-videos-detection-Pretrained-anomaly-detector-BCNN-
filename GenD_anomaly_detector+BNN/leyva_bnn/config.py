@@ -30,6 +30,7 @@ class Config:
     seed: int = 42
     device: str = "cpu"
     loss_scaling: str = "dataset_plate"
+    elbo_reduction: str = "per_observation"
     feature_normalization: str = "none"
     feature_unit: str = "frame"
     temporal_reduction: str = "none"
@@ -42,6 +43,8 @@ class Config:
     temporal_blocks: int = 3
     temporal_kernel_size: int = 3
     temporal_dropout: float = 0.1
+    temporal_output_normalization: str = "none"
+    temporal_norm_eps: float = 1e-5
     gradient_clip_norm_per_tensor: object = None
     frame_sampling: str = "consecutive"
     clip_policy: str = "single_window"
@@ -77,6 +80,8 @@ class Config:
             raise ValueError("Record target/prior/scheduler assumptions in assumption_note")
         if self.loss_scaling not in ("author_batch", "dataset_plate"):
             raise ValueError("Choose author_batch or dataset_plate explicitly")
+        if self.elbo_reduction not in ("per_observation", "sum"):
+            raise ValueError("elbo_reduction must be per_observation or sum")
         if (self.feature_normalization not in ("none", "l2") or self.feature_unit != "frame"
                 or self.temporal_reduction != "none"):
             raise ValueError("Invalid feature contract")
@@ -96,6 +101,12 @@ class Config:
             raise ValueError("temporal_model must be none, mean, cnn1d or tcn")
         if self.temporal_model != "none" and self.architecture != "gend_features":
             raise ValueError("Temporal experiments consume ordered GenD frame features")
+        if self.temporal_output_normalization not in ("none", "layer_norm_unit"):
+            raise ValueError("Unknown temporal output normalization")
+        if self.temporal_model == "none" and self.temporal_output_normalization != "none":
+            raise ValueError("Temporal normalization does not apply to the frame baseline")
+        if not math.isfinite(self.temporal_norm_eps) or self.temporal_norm_eps <= 0:
+            raise ValueError("temporal_norm_eps must be finite and positive")
         for name in ("sequence_length", "temporal_channels", "temporal_blocks", "temporal_kernel_size"):
             if type(getattr(self, name)) is not int or getattr(self, name) < 1:
                 raise ValueError(name + " must be a positive integer")

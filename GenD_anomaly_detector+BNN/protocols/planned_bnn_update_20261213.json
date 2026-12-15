@@ -27,7 +27,7 @@
       "learnable positive observation scale as an explicitly specified comparison, selected on validation detection performance"
     ],
     "inference": "SVI with TraceGraph_ELBO",
-    "scaling": "full-data ELBO or consistently normalized equivalent; minibatch likelihood N/B and global KL once",
+    "scaling": "dataset_plate likelihood N/B then whole model/guide 1/N; no arbitrary KL coefficient",
     "guide_sigma_init": "Mainline retains author Stable: randn means, randn rho and softplus(rho) std; small rho=-5 only an explicitly separate optional experiment, not default.",
     "fixed_beta_tuning": "real/fake validation detection metric; real subset alone for checkpoint ELBO",
     "beta_fixed_or_learned_in_paper": "not established; compare experimentally under latest user authorization, not attributed to author sampling-noise comment",
@@ -198,5 +198,9 @@
     "legacy_tests": "Preserve DFDC heldout and PolyGlotFake plus earlier CelebDF test commitments; already inspected DFDC development subset stays exposed",
     "data_ablation": "same fitting pool for all compared scores/models; compare existing real pool versus addition of DeepSpeak to separate data gains from method gains"
   },
-  "implementation_status_document": "docs/IMPLEMENTATION_STATUS_2026-12-15.md"
+  "implementation_status_document": "docs/IMPLEMENTATION_STATUS_2026-12-15.md",
+  "elbo_reduction": "per_observation",
+  "objective": "negative full-data ELBO / N; model and guide both scaled 1/N; relative likelihood/KL unchanged",
+  "learning_rate_units": "SGD lr=1e-3 on per-observation objective; not directly numerically equivalent to Stable lr",
+  "numeric_review": "docs/ELBO_NORMALIZATION_REVIEW_2026-12-15.md"
 }

@@ -39,7 +39,7 @@ class Engine:
             "gamma": config.lr_gamma,
         }, clip_args=clip)
         self.elbo = TraceGraph_ELBO(num_particles=config.elbo_particles)
-        self.svi = SVI(self.detector.model, self.detector.guide, self.optimizer, loss=self.elbo)
+        self.svi = SVI(self.objective_model, self.objective_guide, self.optimizer, loss=self.elbo)
         self.updates = 0
         self.scheduler_steps = 0
 
@@ -47,6 +47,23 @@ class Engine:
     def active(self):
         with pyro.get_param_store().scope(self.store):
             yield
+
+    def objective_scale(self, x, total_size=None):
+        """Scale ALL model/guide log probabilities, preserving likelihood/KL ratio."""
+        if self.config.elbo_reduction == "sum":
+            return 1.0
+        size = (len(x) if total_size is None else total_size) if self.config.loss_scaling == "dataset_plate" else len(x)
+        if type(size) is not int or size < len(x) or size < 1:
+            raise ValueError("ELBO normalization requires a positive integer full observation count")
+        return 1.0 / size
+
+    def objective_model(self, x, target, total_size=None, indices=None):
+        with pyro.poutine.scale(scale=self.objective_scale(x, total_size)):
+            return self.detector.model(x, target, total_size, indices)
+
+    def objective_guide(self, x, target, total_size=None, indices=None):
+        with pyro.poutine.scale(scale=self.objective_scale(x, total_size)):
+            return self.detector.guide(x, target, total_size, indices)
 
     def step(self, x, target, total_size=None, indices=None):
         self.detector.train()
@@ -68,7 +85,9 @@ class Engine:
         return sorted({float(o.optimizer.param_groups[0]["lr"]) for o in self.optimizer.optim_objs.values()})
 
     def loss_per_observation(self, loss, batch_size, total_size):
-        """Normalize a full-data estimate, or the explicitly selected legacy batch objective."""
+        """SVI already returns a mean under per_observation: NEVER divide it twice."""
+        if self.config.elbo_reduction == "per_observation":
+            return loss
         return loss / (total_size if self.config.loss_scaling == "dataset_plate" else batch_size)
 
     def evaluate_dataset(self, loader, total_size, seed=100):
@@ -134,7 +153,7 @@ class Engine:
     def save(self, path, metadata=None):
         path = Path(path)
         with self.active():
-            payload = {"format_version": 1, "config": self.config.to_dict(),
+            payload = {"format_version": 2, "config": self.config.to_dict(),
                        "detector": copy.deepcopy(self.detector.state_dict()),
                        "param_store": copy.deepcopy(pyro.get_param_store().get_state()),
                        "optimizer": copy.deepcopy(self.optimizer.get_state()),
@@ -145,9 +164,15 @@ class Engine:
     @classmethod
     def load(cls, path, device="cpu"):
         checkpoint = load_torch(path, device)
-        if checkpoint.get("format_version") != 1:
+        if checkpoint.get("format_version") not in (1, 2):
             raise ValueError("Not a Leyva rebuild checkpoint; legacy SVDD parameters cannot be reused")
-        config = Config(**checkpoint["config"])
+        saved_config = dict(checkpoint["config"])
+        if checkpoint["format_version"] == 1:
+            # Historical checkpoints optimized the SUM. Do not silently relabel them.
+            saved_config.setdefault("elbo_reduction", "sum")
+        elif "elbo_reduction" not in saved_config:
+            raise ValueError("Checkpoint is missing its ELBO reduction convention")
+        config = Config(**saved_config)
         config.device = device
         engine = cls(config)
         engine.detector.load_state_dict(checkpoint["detector"], strict=True)

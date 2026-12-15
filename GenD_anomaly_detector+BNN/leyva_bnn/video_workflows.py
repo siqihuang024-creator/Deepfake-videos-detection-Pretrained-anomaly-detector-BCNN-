@@ -45,9 +45,13 @@ def train_video(config, manifest, out, features=None, metadata=None, image_root=
                     "temporal_trainable": config.temporal_model in ("cnn1d", "tcn"),
                     "temporal_parameter_count": sum(p.numel() for p in engine.detector.temporal.parameters()),
                     "temporal_readout": "raw feature mean" if config.temporal_model == "mean" else "learned attention after convolutions",
+                    "temporal_output_normalization": config.temporal_output_normalization,
+                    "normalization_note": "layer_norm_unit means affine-free LN/sqrt(D), not ordinary LN or cache L2 normalization",
                     "temporal_context": "offline, noncausal; not a future-prediction task",
                     "video_rule": "single registered window" if config.clip_policy == "single_window" else "legacy minimum genuine_score across clips",
                     "loss": "TraceGraph_ELBO with explicit clip-level Gaussian target",
+                    "elbo_reduction": config.elbo_reduction,
+                    "logged_loss_unit": "negative ELBO per clip; no second division when already normalized",
                     "fidelity": "temporal extension with unconfirmed target assumption, not paper reproduction"}
     if config.temporal_model != "mean":
         registration["convolution_receptive_field_frames"] = engine.detector.temporal.receptive_field

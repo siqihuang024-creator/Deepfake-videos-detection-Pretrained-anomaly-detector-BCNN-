@@ -1,0 +1,175 @@
+{
+  "purpose": "synthetic temporal scale/SGD probes; not real GenD training",
+  "input": "fixed batch16 x 32 x 1024 L2-unit random frames; N=6000; seed42",
+  "environment": {
+    "python": "3.7.7",
+    "torch": "1.13.1+cu117",
+    "pyro": "1.8.6",
+    "device": "cpu"
+  },
+  "raw_probe_cases": [
+    {
+      "source_probe": "temporal_scale_probe.json",
+      "results": [
+        {
+          "mode": "mean",
+          "norm": "none",
+          "steps": 20,
+          "finite": true,
+          "first": 801.4068603515625,
+          "last": 5615.388671875,
+          "final_norm_mean": 0.1772853136062622,
+          "initial_norm_mean": 0.1772853136062622,
+          "initial_norm_max": 0.18401078879833221
+        },
+        {
+          "mode": "mean",
+          "norm": "layer_norm",
+          "failed_step": 1,
+          "error": "FloatingPointError: guide std zero",
+          "initial_norm_mean": 27.785049438476562,
+          "initial_norm_max": 28.038949966430664
+        },
+        {
+          "mode": "mean",
+          "norm": "layer_norm_unit",
+          "steps": 20,
+          "finite": true,
+          "first": 2886.740966796875,
+          "last": 5733.7314453125,
+          "final_norm_mean": 0.8682827949523926,
+          "initial_norm_mean": 0.8682827949523926,
+          "initial_norm_max": 0.8762171864509583
+        },
+        {
+          "mode": "cnn1d",
+          "norm": "none",
+          "failed_step": 2,
+          "error": "FloatingPointError: guide std zero",
+          "initial_norm_mean": 2.0030465126037598,
+          "initial_norm_max": 2.0102460384368896
+        },
+        {
+          "mode": "cnn1d",
+          "norm": "layer_norm",
+          "failed_step": 1,
+          "error": "FloatingPointError: guide std zero",
+          "initial_norm_mean": 31.959197998046875,
+          "initial_norm_max": 31.95949363708496
+        },
+        {
+          "mode": "cnn1d",
+          "norm": "layer_norm_unit",
+          "failed_step": 6,
+          "error": "FloatingPointError: guide std zero",
+          "initial_norm_mean": 0.9987249374389648,
+          "initial_norm_max": 0.998734176158905
+        },
+        {
+          "mode": "tcn",
+          "norm": "none",
+          "failed_step": 2,
+          "error": "FloatingPointError: guide std zero",
+          "initial_norm_mean": 1.9996204376220703,
+          "initial_norm_max": 2.0061635971069336
+        },
+        {
+          "mode": "tcn",
+          "norm": "layer_norm",
+          "failed_step": 1,
+          "error": "FloatingPointError: guide std zero",
+          "initial_norm_mean": 31.95905876159668,
+          "initial_norm_max": 31.959325790405273
+        },
+        {
+          "mode": "tcn",
+          "norm": "layer_norm_unit",
+          "failed_step": 6,
+          "error": "FloatingPointError: guide std zero",
+          "initial_norm_mean": 0.9987205862998962,
+          "initial_norm_max": 0.9987289309501648
+        }
+      ]
+    },
+    {
+      "source_probe": "temporal_lr_probe.json",
+      "results": [
+        {
+          "model": "gend_cnn1d",
+          "normalization": "l2",
+          "lr": 0.001,
+          "failed_step": 7,
+          "error": "Nonfinite ELBO or parameter: inspect source-style initialization/scaling"
+        },
+        {
+          "model": "gend_cnn1d",
+          "normalization": "layer_norm_unit",
+          "lr": 0.0001,
+          "finite_steps": 200,
+          "first": 3315.6181640625,
+          "last": 987.6439208984375
+        },
+        {
+          "model": "gend_cnn1d",
+          "normalization": "none",
+          "lr": 0.0001,
+          "failed_step": 2,
+          "error": "guide std zero"
+        },
+        {
+          "model": "gend_tcn",
+          "normalization": "l2",
+          "lr": 0.001,
+          "failed_step": 7,
+          "error": "Nonfinite ELBO or parameter: inspect source-style initialization/scaling"
+        },
+        {
+          "model": "gend_tcn",
+          "normalization": "layer_norm_unit",
+          "lr": 0.0001,
+          "finite_steps": 200,
+          "first": 3319.476318359375,
+          "last": 1015.38720703125
+        },
+        {
+          "model": "gend_tcn",
+          "normalization": "none",
+          "lr": 0.0001,
+          "failed_step": 2,
+          "error": "guide std zero"
+        }
+      ]
+    }
+  ],
+  "verified_production_pilots": [
+    {
+      "config": "configs/gend_temporal_mean_ln_pilot.json",
+      "steps": 200,
+      "N": 6000,
+      "batch": 16,
+      "status": "finite parameters, guide scales and predictions"
+    },
+    {
+      "config": "configs/gend_cnn1d_ln_pilot.json",
+      "steps": 200,
+      "N": 6000,
+      "batch": 16,
+      "status": "finite parameters, guide scales and predictions"
+    },
+    {
+      "config": "configs/gend_tcn_ln_pilot.json",
+      "steps": 200,
+      "N": 6000,
+      "batch": 16,
+      "status": "finite parameters, guide scales and predictions"
+    }
+  ],
+  "notes": [
+    "Probe variants use affine-free normalization. Raw norm measurements in the first probe consume training-mode Dropout RNG; exact failure steps need not match other probes.",
+    "Scaled LayerNorm and learning rate both change in pilot candidates; no claim of isolated normalization effect.",
+    "Original temporal configs remain unchanged and numerically unready; frame baseline unchanged.",
+    "Loss fluctuations with one ELBO particle alone do not prove numerical divergence."
+  ],
+  "real_dataset_training": false,
+  "final_test_read": false
+}

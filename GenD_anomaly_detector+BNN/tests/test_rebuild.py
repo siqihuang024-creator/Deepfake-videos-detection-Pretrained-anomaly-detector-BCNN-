@@ -91,7 +91,7 @@ class RebuildTests(unittest.TestCase):
             torch.manual_seed(55)
             guide_trace = pyro.poutine.trace(engine.detector.guide).get_trace(x, y)
             model_trace = pyro.poutine.trace(pyro.poutine.replay(engine.detector.model, trace=guide_trace)).get_trace(x, y)
-            expected = guide_trace.log_prob_sum() - model_trace.log_prob_sum()
+            expected = (guide_trace.log_prob_sum() - model_trace.log_prob_sum()) / len(x)
             self.assertTrue(model_trace.nodes["obs"]["is_observed"])
             sites = {k for k, v in guide_trace.nodes.items() if v["type"] == "sample"}
             self.assertEqual(sites, {"fc1_weight", "fc1_bias", "out_weight", "out_bias"})
@@ -126,7 +126,7 @@ class RebuildTests(unittest.TestCase):
         engine.detector.eval()
         x, y = torch.randn(1, 3, 224, 224), torch.ones(1)
         with engine.active():
-            value = engine.elbo.loss_and_grads(engine.detector.model, engine.detector.guide, x, y)
+            value = engine.elbo.loss_and_grads(engine.objective_model, engine.objective_guide, x, y)
         grad = engine.detector.encoder.conv1.weight.grad
         self.assertTrue(math.isfinite(value))
         self.assertIsNotNone(grad)

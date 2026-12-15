@@ -16,7 +16,7 @@ p(y_i | z_i,W) = Normal(y_i ; f_W(z_i), observation_precision^-1)。Pyro Normal�
 
 实际训练：
 
-    SVI(detector.model, detector.guide, ExponentialLR(SGD), loss=TraceGraph_ELBO(...))
+    SVI(engine.objective_model, engine.objective_guide, ExponentialLR(SGD), loss=TraceGraph_ELBO(...))
 
 历史author_batch损失（非当前主配置）：
 
@@ -24,7 +24,7 @@ p(y_i | z_i,W) = Normal(y_i ; f_W(z_i), observation_precision^-1)。Pyro Normal�
 
 这由Pyro追踪model与guide的sample sites构造，不再手工添加SVDD项或额外beta_KL。对固定观测精度，其数据项等价于加权平方回归误差，但目标是明确的标量y，不是旧的128维SVDD中心。不能只把这种形式变化当作性能必然提升的证明。
 
-author_batch保留作者直接svi.step(batch)的缩放约定；svi.step后除batch只影响日志。当前默认dataset_plate，通过plate(size=N,subsample=indices)使数据似然乘N/B、全局权重KL不变，对应全数据变分目标的小批估计。两种约定在改变batch size时并不等价，实验不得混称。
+历史author_batch配合elbo_reduction=sum表示批内似然+一次KL；仅在日志除batch不改变梯度。当前默认dataset_plate先使似然乘N/B，再以per_observation将整个model/guide同乘1/N，实际优化 L=-(1/B) sum_batch log p(c|z,W)+KL/N。若显式author_batch搭配per_observation，则是批目标/B、KL/B，并非全数据KL/N；两者不可混称。
 
 每batch抽elbo_particles套权重（默认1），标准正态重参数化使均值与rho获得梯度。SGD固定lr=1e-3（lr_gamma=1），无额外裁剪；与论文衰减描述的差异明确记录。50轮；逐帧batch512、时序batch16，shuffle但不丢末批；每轮记录seen、unique_seen、batches、updates和实际lr。
 
@@ -54,4 +54,4 @@ author_batch保留作者直接svi.step(batch)的缩放约定；svi.step后除bat
 
 B2=log Normal(c; mean_s f_s, Var_emp(f_s)+beta^-1)，Var_emp分母S。S=1时B1=B2；此时经验方差0不能用来断言权重没有不确定性。A/B1/B2来自同一套抽样；改变S保持相同seed得到嵌套前缀。
 
-主优化目标为求和全数据ELBO估计，不额外除N。日志按观测归一化；固定q验证时，每批估计先除N，再以B/N加权，各批全局KL合计一次。小批最后不足batch也保留。验证数值对批划分不变的合成检查已加入。
+数值复核后，主优化目标改为整个全数据负ELBO/N。model与guide同乘1/N，未改变似然/KL相对权重或固定N下的最优解集合；固定lr下SGD轨迹与步长会改变。日志直接使用已归一化SVI值，不再除N；固定q验证仍按B/N加权。测试验证此更新等价于求和目标使用lr/N，以及不等长验证小批汇总一致性。见ELBO_NORMALIZATION_REVIEW_2026-12-15.md。

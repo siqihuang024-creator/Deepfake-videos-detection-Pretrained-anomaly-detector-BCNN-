@@ -1,3 +1,5 @@
+> Latest numerical readiness: see [temporal stability review](TEMPORAL_STABILITY_REVIEW_2026-12-15.md). Original config filenames below are historical reference cases; new *_ln_pilot.json files are separate candidates, not a claimed reproduction.
+
 # 时序对照：CelebDF微调GenD + Bayesian head
 
 2026-12-15：优先实验为逐帧视频均分/投票，本文描述后续时序对照；更新见 [实施状态](IMPLEMENTATION_STATUS_2026-12-15.md)。
@@ -50,7 +52,7 @@ TCN/CNN在卷积之前不做帧平均。注意力是在已经建模时间关系�
 
 ## 损失没有被悄悄替换
 
-三组均沿用Gaussian标量观测与TraceGraph_ELBO，默认c=alpha=beta=1，固定SGD lr=1e-3、50轮。默认dataset_plate似然N/B，全局KL不缩放；不加入额外梯度裁剪。旧版在合成数据上的不稳定不构成擅改主方法的理由，真实训练前须小规模试跑检查。CPU功能检查不保证新增时序模型以默认lr在真实特征上稳定收敛。
+三组均沿用Gaussian标量观测与TraceGraph_ELBO，默认c=alpha=beta=1，固定SGD lr=1e-3、50轮。默认dataset_plate先按N/B缩放似然，再整体model/guide同乘1/N，优化每片段平均负ELBO；不加入额外梯度裁剪。旧版在合成数据上的不稳定不构成擅改主方法的理由，真实训练前须小规模试跑检查。CPU功能检查不保证新增时序模型以默认lr在真实特征上稳定收敛。
 
 该目标可能学成常量；增加TCN不会自动保证学习真实运动或五官耦合。全脸GenD特征也不等同于单独五官轨迹。当前三组只检验时间结构是否有收益，不能预先声称解决OOD误报。应额外在验证数据上做帧序打乱对照；当前单元测试的顺序敏感性只证明网络能够响应顺序，不代表真实训练后确实利用了顺序。
 
@@ -65,3 +67,5 @@ TCN/CNN在卷积之前不做帧平均。注意力是在已经建模时间关系�
 原选定checkpoint SHA256为29104894f4c0b433a34c3bfaf8b1d909eac6f69092f85aa1961f0c8ae6ae5570。配置默认CPU，正式GPU作业在Slurm分配内把device统一设为cuda。旧稀疏缓存只能支持其实际时间粒度，不能恢复密集口型。
 
 CPU合成数据检查不等于真实训练结果；数据清单、采样率、预处理和远程试跑仍待完成。
+
+SGD lr=1e-3作用于整个负ELBO/N。时序N为片段数，逐帧N为帧数，不是视频数或候选池大小。详见ELBO_NORMALIZATION_REVIEW_2026-12-15.md。

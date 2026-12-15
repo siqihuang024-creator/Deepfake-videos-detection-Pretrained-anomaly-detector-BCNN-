@@ -1,13 +1,13 @@
 # GenD + Stable 风格 Bayesian head
 
-当前优先实验：**固定此前 CelebDF 微调的 GenD → 逐帧 BNN → 视频均分／32 帧多数投票**。时序平均、1D CNN、TCN 是后续对照。BNN 核心修正已实现并用 CPU 合成数据验证；尚未开展本轮真实数据训练。完整进度见 [实施状态](docs/IMPLEMENTATION_STATUS_2026-12-15.md)，数据检查见 [预处理记录](docs/PREPROCESSING_REVIEW_2026-12-15.md)。
+当前优先实验：**固定此前 CelebDF 微调的 GenD → 逐帧 BNN → 视频均分／32 帧多数投票**。时序平均、1D CNN、TCN 是后续对照。BNN 核心修正及 [ELBO 数值归一化](docs/ELBO_NORMALIZATION_REVIEW_2026-12-15.md) 已实现并用 CPU 合成数据验证；尚未开展本轮真实数据训练。完整进度见 [实施状态](docs/IMPLEMENTATION_STATUS_2026-12-15.md)，数据检查见 [预处理记录](docs/PREPROCESSING_REVIEW_2026-12-15.md)。
 
 ## 已实现的方法
 
 - 1024→512→1，含偏置，FC1 前 Dropout=0.2，两 FC 之间没有激活。Gaussian guide 保持 Stable 的 randn 均值/rho 初始化，标准差 softplus(rho)。GenD 冻结。
 - 论文 Gaussian 先验均值 0、精度 α；Gaussian 观测 `Normal(c; f_W(z), β⁻¹)`。默认 α=c=β=1 是明确的初始选择，数值未获作者确认。
 - SVI + TraceGraph_ELBO，SGD 固定学习率 1e-3，无 momentum/weight decay，主配置无额外梯度裁剪。每步 1 个 ELBO 粒子，50 轮，逐帧 batch=512。
-- 默认 `dataset_plate`：每批似然乘 N/B，全局权重位于 plate 外，KL 不乘 N/B。优化的是全数据**求和** ELBO 估计，没有另加全局除 N 或任意 KL 系数。训练日志按观测归一化；验证在固定同一套权重抽样下按 B/N 合并各批，避免重复累计 KL。
+- 默认 `dataset_plate`：每批似然乘 N/B，全局权重位于 plate 外，KL 不乘 N/B。再以 elbo_reduction=per_observation 把整个 model 和 guide 的 log 概率同乘 1/N，优化每观测平均负 ELBO。似然与 KL 相对比例不变；SGD lr=1e-3 作用于平均目标，不能与 Stable 的学习率尺度直接等同。SVI 返回值已归一化，日志不再除 N；验证在固定同一套权重抽样下按 B/N 合并各批，避免重复累计 KL。
 - 每轮只用真实验证集 ELBO 选 best.pt；真假验证评分用于比较 β／评分方案；最终测试不选参数。配置 `author_batch` 与学习率衰减仅保留为显式历史对照，不是本轮默认。
 
 ## 评分与视频单位
@@ -75,7 +75,7 @@ srun --partition=batch --nodelist=hefest --gres=gpu:1 --cpus-per-task=2 --mem=16
 
 ## 仍需完成
 
-1. CPU 视频时序/编码审计；诊断 liveportrait 的短 PTS 跨度，不能据 4 个样本推断完整生成方法分布。
+1. CPU 审计已完成9,144个候选头信息与3个样本PTS核查；DeepSpeak验证真均VP9、假均H.264，需独立压缩敏感性对照，不能据此断言模型已利用编码。
 2. 用已暴露的 DFDC 验证视频做多人跟踪及整视频扫描诊断；DFD 和官方测试不用于调整规则。
 3. 锁定目标轨迹、窗口选择、HDTF/DeepSpeak 来源配额、测试失败处理；保存正式清单及哈希。检测失败视频保留台账并分报覆盖率。
 4. 确认远程 Pyro/CUDA，先少量真实特征检查梯度、损失、输出尺度及 ELBO 数值稳定性，再跑 β/种子对照。若不稳定，先报告证据，不能悄悄加裁剪或更换初始化。
@@ -83,3 +83,11 @@ srun --partition=batch --nodelist=hefest --gres=gpu:1 --cpus-per-task=2 --mem=16
 代码与配置可保存至 GitHub；artifacts/、work/、tmp/、人脸图、数据、权重与本地环境不入库。CPU 合成测试通过不代表已获得真实实验结果。
 
 分发说明：third_party/GenD 的 Python／配置／许可证保持原样；原始105文件哈希清单保留。上游示例数据/媒体及本实验不使用的 ForAda CLIP 压缩词表不纳入本项目 GitHub 目录，详见 third_party/GenD_PROVENANCE.json 的 publication_exclusions；GenD PE 提取不依赖这些文件。
+
+可运行 python -B scripts/stress_bnn.py --compare-sum --out work/stress_new_run.json 复查合成数值压力测试。旧格式1检查点按sum加载，新格式2明确记录elbo_reduction；评分公式不变。短程有限不保证收敛或真实特征稳定。
+
+## Temporal pilot update (2026-12-15)
+
+Original CNN/TCN configs remain numerical reference cases and are not ready for formal training. Plain LayerNorm or L2 alone did not pass the tested stress case. New separate configs `gend_temporal_mean_ln_pilot.json`, `gend_cnn1d_ln_pilot.json`, `gend_tcn_ln_pilot.json` use affine-free LayerNorm/sqrt(1024) and SGD lr=1e-4 for the entire temporal+BNN model. All three passed N=6000, batch16, 200 synthetic updates. This is a two-change pilot, not a pure normalization comparison. The raw frame baseline stays at lr=1e-3. See [temporal review](docs/TEMPORAL_STABILITY_REVIEW_2026-12-15.md).
+
+The immediate next step is a real-feature pilot using the already reviewed diagnostic windows: locate and hash-check the selected GenD weight with `scripts/locate_gend_checkpoint.py --project LEGACY_PROJECT`, then extract/check real features before training. Full-video/multiface preprocessing and formal manifests are still required before the actual experiment.

@@ -1,2 +1,4 @@
 # Preserve exact source bytes: provenance SHA256 values include original line endings.
 * -text
+# Original upstream CRLF bytes are intentional, not trailing spaces.
+* whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol

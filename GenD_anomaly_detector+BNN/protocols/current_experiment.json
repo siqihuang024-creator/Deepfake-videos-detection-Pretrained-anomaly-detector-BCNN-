@@ -38,5 +38,15 @@
   "updated": "2026-12-15",
   "implementation_status_document": "docs/IMPLEMENTATION_STATUS_2026-12-15.md",
   "optimizer": "fixed SGD lr=1e-3 no additional clipping",
-  "loss_scaling": "dataset_plate N/B likelihood global KL once; full-data sum objective"
+  "loss_scaling": "dataset_plate likelihood N/B; then whole model and guide 1/N; no second division in logs",
+  "elbo_reduction": "per_observation",
+  "objective": "negative full-data ELBO / N; model and guide both scaled 1/N; relative likelihood/KL unchanged",
+  "learning_rate_units": "SGD lr=1e-3 on per-observation objective; not directly numerically equivalent to Stable lr",
+  "numeric_review": "docs/ELBO_NORMALIZATION_REVIEW_2026-12-15.md",
+  "temporal_pilot_review": "docs/TEMPORAL_STABILITY_REVIEW_2026-12-15.md",
+  "numerical_readiness": {
+    "frame": "20-step unit-feature stress finite; real features not yet tested",
+    "original_temporal": "CNN/TCN failed tested synthetic updates; not ready",
+    "ln_pilot": "3 separate scaled-LayerNorm plus lr1e-4 candidates each finite 200 steps; not formal design locked"
+  }
 }

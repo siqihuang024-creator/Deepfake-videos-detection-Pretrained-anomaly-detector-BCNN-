@@ -7,7 +7,7 @@
 | Stable 风格头与 Gaussian guide | 保留 1024→512→1、偏置、无中间激活、Dropout .2、randn 均值/rho；标准差 softplus |
 | 先验/似然 | 均值 0、精度 α 的先验；观察常数 c 的有效 Gaussian 似然；默认 α=c=β=1 为显式实现选择 |
 | SGD | 五份主配置固定 lr=1e-3、lr_gamma=1、无附加梯度裁剪；历史衰减/缩放仍可显式配置 |
-| 小批量 ELBO | 主配置 dataset_plate，N/B 只乘观测似然，全局权重位于 plate 外；没有任意 KL 系数 |
+| 小批量 ELBO | dataset_plate似然先乘N/B、全局权重位于plate外，再整体model/guide同乘1/N；似然/KL比例不变 |
 | 损失汇总 | 训练按观测数加权记录归一化估计；验证固定同一套权重抽样并以 B/N 合并各批，最后不足批保留 |
 | 检查点 | 真实验证 ELBO 选 best.pt；真假验证可评分比较配置；test 不用于选模 |
 | A/B1/B2 | 三种分数由同一批抽样导出；相同 draw-seed 可配对，跨 S 为嵌套前缀 |
@@ -21,7 +21,7 @@
 
 ## CPU 验证
 
-执行 `python -B scripts/verify_project.py`：**47 项通过，0 失败、0 错误、0 跳过**。环境 Python 3.7.7、PyTorch 1.13.1+cu117、Pyro 1.8.6；设备 CPU。完整本地输出位于忽略的 work/verification.json；可提交的摘要见 protocols/implementation_status_20261215.json。
+执行 `python -B scripts/verify_project.py`：**56 项通过，0 失败、0 错误、0 跳过**。环境 Python 3.7.7、PyTorch 1.13.1+cu117、Pyro 1.8.6；设备 CPU。完整本地输出位于忽略的 work/verification.json；可提交的摘要见 protocols/implementation_status_20261215.json。
 
 覆盖原作者局部前向等价、Gaussian sample sites/观测梯度、SGD 更新与验证不更新、checkpoint 重载与跨批共同抽样、真实/伪造角色隔离、真实验证选模、mAP、源文件哈希；本轮额外检查：
 
@@ -35,7 +35,7 @@
 
 ## 尚未完成，不能称为“可直接批量正式训练”
 
-1. 视频时序/编码审计脚本已准备，本记录未收到新的远程运行结果。48 个预处理试跑有 47 个窗口，不能据此确认整视频、多人轨迹或全量各生成器帧率分布。
+1. 远程审计已完成9,144个候选头信息、3个指定验证样本PTS核查。DeepSpeak验证真/假编码分别全为VP9/H.264。未全量逐帧解码，不证明全部跟踪合格；压缩敏感性对照待预先设计。
 2. 需要用已暴露的 DFDC 验证视频做多人跟踪、歧义/切镜断轨和整视频窗口选择诊断。当前单脸、前 128 帧脚本仍只是诊断，不是正式预处理器。
 3. 锁定轨迹和窗口规则、HDTF/DeepSpeak 来源配额、测试失败处理；保存正式清单、身份边界和哈希。检测失败视频保留完整台账，分报覆盖率。
 4. 远程此前检查的 GenD 环境没有 Pyro；需验证 BNN 依赖及 CUDA。之后先少量真实视频/特征试跑，再开展 β、种子和模型组对照。
@@ -46,3 +46,11 @@
 Git 分发补充：项目 .gitattributes 禁止自动换行转换，以保持原始文件 SHA256 可核验。上游 .gitignore 忽略 config，因此首次提交需显式加入 third_party/GenD/config/datasets 下的 8 份原有文本划分表；它们不包含视频、图像或模型权重。
 
 分发说明：third_party/GenD 的 Python／配置／许可证保持原样；原始105文件哈希清单保留。上游示例数据/媒体及本实验不使用的 ForAda CLIP 压缩词表不纳入本项目 GitHub 目录，详见 third_party/GenD_PROVENANCE.json 的 publication_exclusions；GenD PE 提取不依赖这些文件。
+
+## 后续数值复核（同日）
+
+旧求和ELBO+lr=1e-3发散已复现。修正、51项测试与三种N各20步压力测试见 [数值复核](ELBO_NORMALIZATION_REVIEW_2026-12-15.md)。学习率作用于每观测平均负ELBO，日志不重复归一化；新检查点格式2保存该约定，旧格式1按sum加载。51项包括原47项与新增4项；短程有限不等于已证明真实训练收敛。
+
+## Temporal follow-up
+
+The three new scaled-LayerNorm/lr1e-4 pilot configs each passed 200 synthetic steps (N6000, batch16); original raw CNN/TCN configs remain numerically unready. Current full suite: 56 passing tests. See [temporal review](TEMPORAL_STABILITY_REVIEW_2026-12-15.md). No real-data training or final evaluation has run.

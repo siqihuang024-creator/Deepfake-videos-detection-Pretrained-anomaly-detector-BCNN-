@@ -40,7 +40,7 @@ class ProtocolUpdateTests(unittest.TestCase):
         torch.manual_seed(8)
         x, y = torch.randn(5, 1024)*.001, torch.ones(5)
         dataset = TensorDataset(x, y, torch.arange(5))
-        whole = engine.evaluate_loss(x, y, 5, torch.arange(5), seed=82)/5
+        whole = engine.evaluate_loss(x, y, 5, torch.arange(5), seed=82)
         before = copy.deepcopy(engine.detector.state_dict())
         for batch in (1, 2, 3, 5):
             value = engine.evaluate_dataset(DataLoader(dataset, batch_size=batch), 5, seed=82)

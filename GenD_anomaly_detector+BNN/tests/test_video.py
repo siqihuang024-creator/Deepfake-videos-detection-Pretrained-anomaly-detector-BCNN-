@@ -69,7 +69,7 @@ class VideoTests(unittest.TestCase):
         x, y = torch.randn(2, 4, 1024) * .001, torch.ones(2)
         engine.detector.eval()
         with engine.active():
-            engine.elbo.loss_and_grads(engine.detector.model, engine.detector.guide, x, y)
+            engine.elbo.loss_and_grads(engine.objective_model, engine.objective_guide, x, y)
         params = dict(engine.detector.temporal.named_parameters())
         self.assertTrue(any(p.grad is not None and float(p.grad.abs().sum()) > 0 for p in params.values()))
         before = copy.deepcopy(engine.detector.temporal.state_dict())

@@ -3,6 +3,7 @@
 No averaging precedes temporal convolutions. A shared learned attention readout
 produces one clip embedding; the explicit mean baseline has no temporal network.
 """
+import math
 import torch
 from torch import nn
 
@@ -27,6 +28,9 @@ class TemporalEncoder(nn.Module):
         self.mode = config.temporal_model
         self.length = config.sequence_length
         self.dimension = config.input_dim
+        self.output_norm = (nn.LayerNorm(self.dimension, eps=config.temporal_norm_eps,
+                                         elementwise_affine=False)
+                            if config.temporal_output_normalization == "layer_norm_unit" else None)
         self.dilations = ([2 ** i for i in range(config.temporal_blocks)]
                           if self.mode == "tcn" else [1] * config.temporal_blocks)
         self.receptive_field = 1 + 2 * (config.temporal_kernel_size - 1) * sum(self.dilations)
@@ -43,9 +47,13 @@ class TemporalEncoder(nn.Module):
         if x.ndim != 3 or tuple(x.shape[1:]) != (self.length, self.dimension):
             raise ValueError("Expected B x sequence_length x 1024 ordered GenD features")
         if self.mode == "mean":
-            return x.mean(dim=1)
-        if self.mode not in ("cnn1d", "tcn"):
-            raise ValueError("A temporal model must be selected")
-        h = self.blocks(torch.relu(self.input_projection(x.transpose(1, 2))))
-        weights = torch.softmax(self.attention(h), dim=-1)
-        return self.output_projection((h * weights).sum(dim=-1))
+            result = x.mean(dim=1)
+        else:
+            if self.mode not in ("cnn1d", "tcn"):
+                raise ValueError("A temporal model must be selected")
+            h = self.blocks(torch.relu(self.input_projection(x.transpose(1, 2))))
+            weights = torch.softmax(self.attention(h), dim=-1)
+            result = self.output_projection((h * weights).sum(dim=-1))
+        # Ordinary LN has norm ~sqrt(D), not 1. This explicit extension has no
+        # learned affine gain and bounds the head input norm by 1 (up to rounding).
+        return result if self.output_norm is None else self.output_norm(result) / math.sqrt(self.dimension)
