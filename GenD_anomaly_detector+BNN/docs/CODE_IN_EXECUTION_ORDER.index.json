@@ -1,0 +1,290 @@
+[
+  {
+    "section": "01 运行入口",
+    "path": "E:\\PhD\\预训练分类头+贝叶斯网络\\GenD_anomaly_detector+BNN\\run.py",
+    "sha256": "c42e7c272cec953801e8e4727189fa0b242e29aebbcef09b711202cd4ed4cb9a",
+    "source_lines": 4,
+    "header_line": 30,
+    "code_start_line": 35,
+    "code_end_line": 38
+  },
+  {
+    "section": "01 运行入口",
+    "path": "E:\\PhD\\预训练分类头+贝叶斯网络\\GenD_anomaly_detector+BNN\\leyva_bnn\\cli.py",
+    "sha256": "d6c3c11dbebff3e160bfb56828a0c37e171585b8cd40774d81b4f8962c2c2e9f",
+    "source_lines": 88,
+    "header_line": 42,
+    "code_start_line": 47,
+    "code_end_line": 134
+  },
+  {
+    "section": "02 主线配置、对照配置与三角色协议",
+    "path": "E:\\PhD\\预训练分类头+贝叶斯网络\\GenD_anomaly_detector+BNN\\configs\\gend_tcn.json",
+    "sha256": "a1a6806c461b53fb4d12f01b394082fe065efd137b98d8d9472d7a2a9b88cf5a",
+    "source_lines": 38,
+    "header_line": 138,
+    "code_start_line": 143,
+    "code_end_line": 180
+  },
+  {
+    "section": "02 主线配置、对照配置与三角色协议",
+    "path": "E:\\PhD\\预训练分类头+贝叶斯网络\\GenD_anomaly_detector+BNN\\configs\\gend_cnn1d.json",
+    "sha256": "90fdaf443914bd1574d658299d3c67d9248b1fcc373a6fe651d47bc316f3102d",
+    "source_lines": 38,
+    "header_line": 184,
+    "code_start_line": 189,
+    "code_end_line": 226
+  },
+  {
+    "section": "02 主线配置、对照配置与三角色协议",
+    "path": "E:\\PhD\\预训练分类头+贝叶斯网络\\GenD_anomaly_detector+BNN\\configs\\gend_temporal_mean.json",
+    "sha256": "564a7ae94b75e1aee036c300de1e84ed2c5d8c6ad42ab6e309be3c01bf6f16b3",
+    "source_lines": 38,
+    "header_line": 230,
+    "code_start_line": 235,
+    "code_end_line": 272
+  },
+  {
+    "section": "02 主线配置、对照配置与三角色协议",
+    "path": "E:\\PhD\\预训练分类头+贝叶斯网络\\GenD_anomaly_detector+BNN\\configs\\gend_finetuned.json",
+    "sha256": "d67bcfd83c44d9c25e1beccc16b308399a431c7be5254002654896459b3a5201",
+    "source_lines": 31,
+    "header_line": 276,
+    "code_start_line": 281,
+    "code_end_line": 311
+  },
+  {
+    "section": "02 主线配置、对照配置与三角色协议",
+    "path": "E:\\PhD\\预训练分类头+贝叶斯网络\\GenD_anomaly_detector+BNN\\configs\\paper_cnn_reference.json",
+    "sha256": "37083e4dbe95c526474670e31c1444c82e1becae878274b03a691559a156aa89",
+    "source_lines": 31,
+    "header_line": 315,
+    "code_start_line": 320,
+    "code_end_line": 350
+  },
+  {
+    "section": "02 主线配置、对照配置与三角色协议",
+    "path": "E:\\PhD\\预训练分类头+贝叶斯网络\\GenD_anomaly_detector+BNN\\protocols\\current_experiment.json",
+    "sha256": "c83e9331fc1bacc4c8ef0e5ab8a837cf1506752d892b75d4b7cf0110a42ef4ab",
+    "source_lines": 22,
+    "header_line": 354,
+    "code_start_line": 359,
+    "code_end_line": 380
+  },
+  {
+    "section": "02 主线配置、对照配置与三角色协议",
+    "path": "E:\\PhD\\预训练分类头+贝叶斯网络\\GenD_anomaly_detector+BNN\\leyva_bnn\\config.py",
+    "sha256": "e39abf87af23653df9b092bf27d43f36b2b132ef2ff82deea9bf6a2b072b3389",
+    "source_lines": 110,
+    "header_line": 384,
+    "code_start_line": 389,
+    "code_end_line": 498
+  },
+  {
+    "section": "03 数据清单、角色与来源隔离",
+    "path": "E:\\PhD\\预训练分类头+贝叶斯网络\\GenD_anomaly_detector+BNN\\scripts\\prepare_previous_manifest.py",
+    "sha256": "6214e5729aa2aa6397463dfa6183d3f5aa2396bb00bce67d31408cf21411edef",
+    "source_lines": 71,
+    "header_line": 502,
+    "code_start_line": 507,
+    "code_end_line": 577
+  },
+  {
+    "section": "03 数据清单、角色与来源隔离",
+    "path": "E:\\PhD\\预训练分类头+贝叶斯网络\\GenD_anomaly_detector+BNN\\leyva_bnn\\data.py",
+    "sha256": "2626a34d11deb8a5c1fb24577cec06ff8a0f643afe4da13d75a2afd2c1fb02f0",
+    "source_lines": 105,
+    "header_line": 581,
+    "code_start_line": 586,
+    "code_end_line": 690
+  },
+  {
+    "section": "04 GenD图像编码器、微调权重加载与可选图像后处理",
+    "path": "E:\\PhD\\预训练分类头+贝叶斯网络\\GenD_anomaly_detector+BNN\\third_party\\GenD\\src\\encoders\\perception_encoder.py",
+    "sha256": "3bd9041b3f663f6f885a90c70f6414aa9f6e64af5bac0d34143e92a014b96640",
+    "source_lines": 55,
+    "header_line": 694,
+    "code_start_line": 699,
+    "code_end_line": 753
+  },
+  {
+    "section": "04 GenD图像编码器、微调权重加载与可选图像后处理",
+    "path": "E:\\PhD\\预训练分类头+贝叶斯网络\\GenD_anomaly_detector+BNN\\leyva_bnn\\gend.py",
+    "sha256": "fd75b570939f3b57cb40c1496c00f31f4c36eb17fac927cc917b88b24adad555",
+    "source_lines": 85,
+    "header_line": 757,
+    "code_start_line": 762,
+    "code_end_line": 846
+  },
+  {
+    "section": "04 GenD图像编码器、微调权重加载与可选图像后处理",
+    "path": "E:\\PhD\\预训练分类头+贝叶斯网络\\GenD_anomaly_detector+BNN\\leyva_bnn\\postprocess.py",
+    "sha256": "5ef138e26966ddd8df2f06d0efa7013f0d1591db3f8132497e510c185b796192",
+    "source_lines": 37,
+    "header_line": 850,
+    "code_start_line": 855,
+    "code_end_line": 891
+  },
+  {
+    "section": "05 时间排序与32帧片段读取",
+    "path": "E:\\PhD\\预训练分类头+贝叶斯网络\\GenD_anomaly_detector+BNN\\leyva_bnn\\temporal.py",
+    "sha256": "aff923cb0cfa6bfabb04076b3887d700d283d5ebc71a26009176101e0a4b89e5",
+    "source_lines": 60,
+    "header_line": 895,
+    "code_start_line": 900,
+    "code_end_line": 959
+  },
+  {
+    "section": "05 时间排序与32帧片段读取",
+    "path": "E:\\PhD\\预训练分类头+贝叶斯网络\\GenD_anomaly_detector+BNN\\leyva_bnn\\video_data.py",
+    "sha256": "ed9f7b7f91e73a2f9d827ceb0b366b9c75f528cb7858f5b94216cc935dbe0503",
+    "source_lines": 104,
+    "header_line": 963,
+    "code_start_line": 968,
+    "code_end_line": 1071
+  },
+  {
+    "section": "06 TCN、普通1D CNN与平均对照",
+    "path": "E:\\PhD\\预训练分类头+贝叶斯网络\\GenD_anomaly_detector+BNN\\leyva_bnn\\temporal_encoder.py",
+    "sha256": "2933a58991a24cf57027c64537f2c03794cba0e03ab68bf5ca1d1e8793f4a3b6",
+    "source_lines": 51,
+    "header_line": 1075,
+    "code_start_line": 1080,
+    "code_end_line": 1130
+  },
+  {
+    "section": "07 贝叶斯头、先验、guide与Gaussian观测",
+    "path": "E:\\PhD\\预训练分类头+贝叶斯网络\\GenD_anomaly_detector+BNN\\leyva_bnn\\models.py",
+    "sha256": "52a48c00b36dea0f7af833803cc274bbe1ad8e00f33d831d7aa04082251636ee",
+    "source_lines": 111,
+    "header_line": 1134,
+    "code_start_line": 1139,
+    "code_end_line": 1249
+  },
+  {
+    "section": "08 ELBO、SGD、参数更新与后验采样",
+    "path": "E:\\PhD\\预训练分类头+贝叶斯网络\\GenD_anomaly_detector+BNN\\leyva_bnn\\engine.py",
+    "sha256": "c4fd85795ab1ce61afc4f430d4ab8521b6eb79c10b1415561ffd07c7e14f9c81",
+    "source_lines": 136,
+    "header_line": 1253,
+    "code_start_line": 1258,
+    "code_end_line": 1393
+  },
+  {
+    "section": "09 逐帧特征提取、训练与评分调度、人工阈值",
+    "path": "E:\\PhD\\预训练分类头+贝叶斯网络\\GenD_anomaly_detector+BNN\\leyva_bnn\\workflows.py",
+    "sha256": "241c49cfd5e06044716506229f37753aa203dd21796dc88dfb637bb1ca760490",
+    "source_lines": 259,
+    "header_line": 1397,
+    "code_start_line": 1402,
+    "code_end_line": 1660
+  },
+  {
+    "section": "10 视频级训练与片段到视频的分数汇总",
+    "path": "E:\\PhD\\预训练分类头+贝叶斯网络\\GenD_anomaly_detector+BNN\\leyva_bnn\\video_workflows.py",
+    "sha256": "f9f1bc362dcdaa235b337e2ec25702a2a6257e72906875a68e977097864a92b2",
+    "source_lines": 137,
+    "header_line": 1664,
+    "code_start_line": 1669,
+    "code_end_line": 1805
+  },
+  {
+    "section": "11 完整GenD到TCN到BNN的像素输入推理",
+    "path": "E:\\PhD\\预训练分类头+贝叶斯网络\\GenD_anomaly_detector+BNN\\leyva_bnn\\pipeline.py",
+    "sha256": "3de31266be3977596059b1c0986c6bcd1d231c9cd5b88b615a6097878793dbed",
+    "source_lines": 49,
+    "header_line": 1809,
+    "code_start_line": 1814,
+    "code_end_line": 1862
+  },
+  {
+    "section": "12 mAP计算和分生成器结果表",
+    "path": "E:\\PhD\\预训练分类头+贝叶斯网络\\GenD_anomaly_detector+BNN\\leyva_bnn\\metrics.py",
+    "sha256": "2b426db014f4f90088e3d5262f092f2241c464b1c663377781da66718f2920db",
+    "source_lines": 124,
+    "header_line": 1866,
+    "code_start_line": 1871,
+    "code_end_line": 1994
+  },
+  {
+    "section": "13 分布图、HTML报告及后处理比较图",
+    "path": "E:\\PhD\\预训练分类头+贝叶斯网络\\GenD_anomaly_detector+BNN\\leyva_bnn\\reporting.py",
+    "sha256": "612dbf1d0b54df758193aa228bd2e19b0d0ccd3a44528c33ee90545afd2fc6b9",
+    "source_lines": 120,
+    "header_line": 1998,
+    "code_start_line": 2003,
+    "code_end_line": 2122
+  },
+  {
+    "section": "14 依赖和包初始化",
+    "path": "E:\\PhD\\预训练分类头+贝叶斯网络\\GenD_anomaly_detector+BNN\\requirements.txt",
+    "sha256": "0efc4b7dea5ea71b22f10681ef06c0a26bbcaf322cfd58acca8cd3f9e64071ec",
+    "source_lines": 6,
+    "header_line": 2126,
+    "code_start_line": 2131,
+    "code_end_line": 2136
+  },
+  {
+    "section": "14 依赖和包初始化",
+    "path": "E:\\PhD\\预训练分类头+贝叶斯网络\\GenD_anomaly_detector+BNN\\requirements-gend.txt",
+    "sha256": "12013b0bbbead6b61c8e462a1ef4562e9ded0f34aa3e65800132800831a88414",
+    "source_lines": 5,
+    "header_line": 2140,
+    "code_start_line": 2145,
+    "code_end_line": 2149
+  },
+  {
+    "section": "14 依赖和包初始化",
+    "path": "E:\\PhD\\预训练分类头+贝叶斯网络\\GenD_anomaly_detector+BNN\\leyva_bnn\\__init__.py",
+    "sha256": "5978a9e8e721bcf3645804e83d2097eda54cc460cd1aa3a47d5ff9053ac5c721",
+    "source_lines": 3,
+    "header_line": 2153,
+    "code_start_line": 2158,
+    "code_end_line": 2160
+  },
+  {
+    "section": "15 验证脚本与测试源码",
+    "path": "E:\\PhD\\预训练分类头+贝叶斯网络\\GenD_anomaly_detector+BNN\\scripts\\verify_project.py",
+    "sha256": "38c55712307b1369188fad3285deca60670d8b242de7c7e57c01f84636e3951b",
+    "source_lines": 20,
+    "header_line": 2164,
+    "code_start_line": 2169,
+    "code_end_line": 2188
+  },
+  {
+    "section": "15 验证脚本与测试源码",
+    "path": "E:\\PhD\\预训练分类头+贝叶斯网络\\GenD_anomaly_detector+BNN\\scripts\\audit_sources.py",
+    "sha256": "2a000a6e4c41b2c11d780ee9d9b3cd3358cdff008f0854c17f340c77787cb1f4",
+    "source_lines": 39,
+    "header_line": 2192,
+    "code_start_line": 2197,
+    "code_end_line": 2235
+  },
+  {
+    "section": "15 验证脚本与测试源码",
+    "path": "E:\\PhD\\预训练分类头+贝叶斯网络\\GenD_anomaly_detector+BNN\\tests\\test_rebuild.py",
+    "sha256": "979651e6f3d04e36e22317d27f1c15be67562d4a3822e1545b375276c74a3106",
+    "source_lines": 330,
+    "header_line": 2239,
+    "code_start_line": 2244,
+    "code_end_line": 2573
+  },
+  {
+    "section": "15 验证脚本与测试源码",
+    "path": "E:\\PhD\\预训练分类头+贝叶斯网络\\GenD_anomaly_detector+BNN\\tests\\test_video.py",
+    "sha256": "c65a9d61cc23337dedf5655ceb3a1d9c55ed40a5f477eb6bc60eea6adc8cb718",
+    "source_lines": 181,
+    "header_line": 2577,
+    "code_start_line": 2582,
+    "code_end_line": 2762
+  },
+  {
+    "section": "15 验证脚本与测试源码",
+    "path": "E:\\PhD\\预训练分类头+贝叶斯网络\\GenD_anomaly_detector+BNN\\tests\\test_reporting.py",
+    "sha256": "09d15bf4f3f114206dd39b42cc4d8a51fd8bd020b9f990f1f91a508d0bb2e2d0",
+    "source_lines": 143,
+    "header_line": 2766,
+    "code_start_line": 2771,
+    "code_end_line": 2913
+  }
+]

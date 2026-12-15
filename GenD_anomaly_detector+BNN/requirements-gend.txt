@@ -1,0 +1,5 @@
+# Use the existing successful GenD environment (Python >=3.10) for feature extraction.
+# No official/HuggingFace weights are downloaded by this project's loader.
+-r requirements.txt
+timm
+torchvision

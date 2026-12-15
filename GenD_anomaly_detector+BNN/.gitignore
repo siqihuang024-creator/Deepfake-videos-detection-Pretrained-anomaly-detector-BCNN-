@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+.venv/
+work/
+*.pt
+*.npy
+*.npz
+artifacts/
+tmp/
+third_party/GenD/datasets/
+third_party/GenD/media/
+third_party/GenD/src/model/forada/clip/*.txt.gz

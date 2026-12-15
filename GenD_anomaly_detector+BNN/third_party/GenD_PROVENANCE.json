@@ -1,0 +1,575 @@
+{
+  "source": "existing GenD_anomaly_detector/third_party/GenD snapshot",
+  "upstream": "https://github.com/yermandy/GenD",
+  "recorded_commit": "387a42266dd385fbe8f7626c5d3aa03eea3bfaab",
+  "files": [
+    {
+      "path": ".gitignore",
+      "sha256": "b1f83ef9d80d5902ea391b6fd993d48dbfe96fa34b38bd6f1f0cb3a6e0d73351",
+      "bytes": 105
+    },
+    {
+      "path": ".project-root",
+      "sha256": "c7e408956846c808cc00cce4ada14bbba941aa991fe7f02b8fb0dc3ad22e2414",
+      "bytes": 88
+    },
+    {
+      "path": "app/run.py",
+      "sha256": "a52036cd6a1b967b7095b15ce1c23a1c1da8d8b3a9240707c2b2f146c1d86f22",
+      "bytes": 27307
+    },
+    {
+      "path": "config/datasets/CDFv2/test/Celeb-real.txt",
+      "sha256": "b93c56ea1af09eaa5b7190dbe5bac1d4d69b71dd2ba64459a316410c0cc09768",
+      "bytes": 174
+    },
+    {
+      "path": "config/datasets/CDFv2/test/Celeb-synthesis.txt",
+      "sha256": "82a08195a69ff3f22ec6beb41d026e456982a07ab18a3117716c953104954eac",
+      "bytes": 210
+    },
+    {
+      "path": "config/datasets/CDFv2/test/YouTube-real.txt",
+      "sha256": "03196114ec577df352f646b933c47e2922e948416cc817f2d24c81ebc71e650c",
+      "bytes": 170
+    },
+    {
+      "path": "config/datasets/FF/test/DF.txt",
+      "sha256": "7c4cb3d8ab14255e5845ec8bb67ab72822a0d7aa2e1d623fa732abf72993b174",
+      "bytes": 128
+    },
+    {
+      "path": "config/datasets/FF/test/F2F.txt",
+      "sha256": "f1bb80c2ce99707ff4bcc5882e73779488d1fba3a839bb9f7d1e3f09ed5fbc06",
+      "bytes": 132
+    },
+    {
+      "path": "config/datasets/FF/test/FS.txt",
+      "sha256": "e1507835490af7f69d565d1600e7b57ec105dd320092a719c5eeb8c7fb0364d5",
+      "bytes": 128
+    },
+    {
+      "path": "config/datasets/FF/test/NT.txt",
+      "sha256": "16e5e2965a688f406a70704b95c723f6e462be6da6a6cf944e571ca97541d2b3",
+      "bytes": 128
+    },
+    {
+      "path": "config/datasets/FF/test/real.txt",
+      "sha256": "3b116da64ac75fed08b7d511ccdd7754fe13cf5d8497b6b7776b8579687630b0",
+      "bytes": 120
+    },
+    {
+      "path": "datasets/CDFv2/Celeb-real/id0_0000/000.png",
+      "sha256": "33a652cb6ad545d41465a978ab4bb02137380db1747a1a460d193a3e0ecd4db6",
+      "bytes": 51807
+    },
+    {
+      "path": "datasets/CDFv2/Celeb-real/id0_0000/015.png",
+      "sha256": "cca6e95d080ccafbd35709c0e6ce60a12b415c7f97cf40ac4c1edb7fba441e4f",
+      "bytes": 55150
+    },
+    {
+      "path": "datasets/CDFv2/Celeb-real/id0_0000/030.png",
+      "sha256": "20d6775e831ef3bab80cd928c930b0916f09b933814fe0d2b1d6e51b0106c77a",
+      "bytes": 56317
+    },
+    {
+      "path": "datasets/CDFv2/Celeb-real/id0_0000/045.png",
+      "sha256": "6ca1683cfe93a01ac7800de0efa5f82c38abb5b17582c5708671de567958e08e",
+      "bytes": 57774
+    },
+    {
+      "path": "datasets/CDFv2/Celeb-synthesis/id0_id1_0000/000.png",
+      "sha256": "cae26283688b2e1855b75b922f75e0945dd29f1669e5c399b9e0f5bc75a4700c",
+      "bytes": 51542
+    },
+    {
+      "path": "datasets/CDFv2/Celeb-synthesis/id0_id1_0000/015.png",
+      "sha256": "708f825b0fa8403e5db2966d96e4be4b18f4d1f55ab7352acdc2bd2d7542ee5b",
+      "bytes": 54590
+    },
+    {
+      "path": "datasets/CDFv2/Celeb-synthesis/id0_id1_0000/030.png",
+      "sha256": "5693e8c8469630a8699f6cc4b8a51edd4297d31a956a14deba1a1b7796230ec4",
+      "bytes": 54016
+    },
+    {
+      "path": "datasets/CDFv2/Celeb-synthesis/id0_id1_0000/045.png",
+      "sha256": "90c2250095d7331e64caa42d04d25cac5881288bbfa7013e68302cbe758ade06",
+      "bytes": 56115
+    },
+    {
+      "path": "datasets/CDFv2/YouTube-real/00000/000.png",
+      "sha256": "c959f785348832e39685a4918904b3a145ff475ce69eef55624708b423473218",
+      "bytes": 52062
+    },
+    {
+      "path": "datasets/CDFv2/YouTube-real/00000/014.png",
+      "sha256": "775bf1f48de7319a4557071844ad3fb587bc048f0ca1d8a52b696f4167476996",
+      "bytes": 58779
+    },
+    {
+      "path": "datasets/CDFv2/YouTube-real/00000/028.png",
+      "sha256": "c7eb0e9af30cbe4e2cab7c6df54a434405470eca81b416e6f835e65fac8e1fc6",
+      "bytes": 58978
+    },
+    {
+      "path": "datasets/CDFv2/YouTube-real/00000/043.png",
+      "sha256": "37adad8dd2df6a8d82f5ea530ab9db464a81037125180e7130ee3fe1bc1ac567",
+      "bytes": 59221
+    },
+    {
+      "path": "datasets/FF/DF/000_003/000.png",
+      "sha256": "b2c605732c6b2152320a986173c1a3dc7544938e948aa46444340831b8018060",
+      "bytes": 82576
+    },
+    {
+      "path": "datasets/FF/DF/000_003/012.png",
+      "sha256": "91b2bf24d9c3685c28559a5ac8c91b94bbe5b841a563b961f4a7679f40e8f4b8",
+      "bytes": 83752
+    },
+    {
+      "path": "datasets/FF/DF/000_003/025.png",
+      "sha256": "ca387094072caa412a0f683d909084580896f2c40dd669baf41c04166efffa95",
+      "bytes": 81980
+    },
+    {
+      "path": "datasets/FF/DF/000_003/038.png",
+      "sha256": "781d4ab6041c8b37c75b7d831f02944cae11b41fb848d5e34c577a142cb3a1a0",
+      "bytes": 82167
+    },
+    {
+      "path": "datasets/FF/F2F/000_003/000.png",
+      "sha256": "a8e8c25ddc42909f3b82aedf939ca5fcf3924d1aeb54ad9dbb507ed97d050692",
+      "bytes": 82653
+    },
+    {
+      "path": "datasets/FF/F2F/000_003/009.png",
+      "sha256": "8ddccb64c403bb4cd0245f6826699bd53b02c3bc9b5435d3134b4d9aba019d85",
+      "bytes": 82061
+    },
+    {
+      "path": "datasets/FF/F2F/000_003/019.png",
+      "sha256": "e1a08d87e07a821d0972e893e5b7fd7777e901d7b0433d1a1acb21862f349f5f",
+      "bytes": 82045
+    },
+    {
+      "path": "datasets/FF/F2F/000_003/029.png",
+      "sha256": "da6f3aa04c3e0d6155dacdb4003cfb507f5b600b087e57d8184387c1fbbc76eb",
+      "bytes": 81992
+    },
+    {
+      "path": "datasets/FF/FS/000_003/000.png",
+      "sha256": "57b282095be875d9b161360d43cbd4b04d0536c093bb967e6bc6661baf7db361",
+      "bytes": 82267
+    },
+    {
+      "path": "datasets/FF/FS/000_003/009.png",
+      "sha256": "8481e3a732f811a832598bd39ffb426cd966f4b16478e603c5ec9f5351b732ff",
+      "bytes": 81058
+    },
+    {
+      "path": "datasets/FF/FS/000_003/019.png",
+      "sha256": "bc24297d7825d45f663960f9bc0b7e215e7b67312ea9b00f495d289df432b32b",
+      "bytes": 81307
+    },
+    {
+      "path": "datasets/FF/FS/000_003/029.png",
+      "sha256": "caae8b99b9f0016e7e3c2bbe9500422687bbdcd4ae2305f4de8ff7a05c5bf587",
+      "bytes": 80480
+    },
+    {
+      "path": "datasets/FF/NT/000_003/000.png",
+      "sha256": "ca2b6ce7ea30df50d86855adc4c2dd11b1ba0848153746303e73cb58d7035290",
+      "bytes": 81520
+    },
+    {
+      "path": "datasets/FF/NT/000_003/009.png",
+      "sha256": "616d27b48e463eeadd9f10a3b6294b20d28b71393cbca66c7e5d91c626644f01",
+      "bytes": 80488
+    },
+    {
+      "path": "datasets/FF/NT/000_003/019.png",
+      "sha256": "ec4ac46bf3f06d5de47af5bb7e7af691fc3dd46199f8d5216cdbabe65f311faf",
+      "bytes": 80175
+    },
+    {
+      "path": "datasets/FF/NT/000_003/029.png",
+      "sha256": "37a3fd9de8ea981445ca036dfc4ba44d8d1ff42163e14972563e6c5485b57af2",
+      "bytes": 80145
+    },
+    {
+      "path": "datasets/FF/real/000/000.png",
+      "sha256": "33813fa2f7a716f20f27f11bf7e4126c53136108bec3db92dd6001e9453b185a",
+      "bytes": 84038
+    },
+    {
+      "path": "datasets/FF/real/000/012.png",
+      "sha256": "d3af45388e764ae25e9a176a9ed148004d4e155146c9364199852a96815aafaf",
+      "bytes": 84754
+    },
+    {
+      "path": "datasets/FF/real/000/025.png",
+      "sha256": "2b027fe48cf3468ad596acf3f8f9db59374dce243f57d4abdb89ab557e6681b6",
+      "bytes": 82401
+    },
+    {
+      "path": "datasets/FF/real/000/038.png",
+      "sha256": "fc521c3b01c76428d353d734fde85969613e450666135881029c1e4e5cd38ce1",
+      "bytes": 83664
+    },
+    {
+      "path": "detector.py",
+      "sha256": "379641909a9cf3e0eab127c86ce2520b6956af273814291dccabf95ebbfc767e",
+      "bytes": 24286
+    },
+    {
+      "path": "LICENSE",
+      "sha256": "b5b058678d48f6d67c3dc461a3dce05c25bd3d0fa87aed86d6e2e5400c9752ed",
+      "bytes": 1082
+    },
+    {
+      "path": "media/gradio.png",
+      "sha256": "4c1513b26c43f38d97790d55a8b7b74a846f0c5f2847bdfec550a8da27ad6dbb",
+      "bytes": 3324286
+    },
+    {
+      "path": "pyproject.toml",
+      "sha256": "8309f6eb091b5d6b41b39d34a4ca964c06ce9bed242bf74b65e47d16be1e7cca",
+      "bytes": 774
+    },
+    {
+      "path": "README.md",
+      "sha256": "785b8c1a81037773eba050eaade9d9f7144a9566b281f5a07de2a4151ff4f160",
+      "bytes": 6800
+    },
+    {
+      "path": "requirements.txt",
+      "sha256": "7fabbdd57f22f9017efade8123c4a75efc04a0b1975883498d68da54fecc786a",
+      "bytes": 886
+    },
+    {
+      "path": "run.py",
+      "sha256": "defa621920e7472ab5af803e5fc1ad9764c48717dc5cae41630e183c9c3492f2",
+      "bytes": 5950
+    },
+    {
+      "path": "run_exp.py",
+      "sha256": "594c2ba7a3b14f2f5ee75792a52c37a1fd95784a2def0d194ffc477662458175",
+      "bytes": 6674
+    },
+    {
+      "path": "src/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "src/config.py",
+      "sha256": "88e8a0f8932a617a41d38b3546fd47fb8dc13b60fce0a8b1f37be9216593ba59",
+      "bytes": 11553
+    },
+    {
+      "path": "src/dataset/__init__.py",
+      "sha256": "722b64db4525c70bc33591fd1d41602bb9308a5825ce2d82874db623d1546f60",
+      "bytes": 79
+    },
+    {
+      "path": "src/dataset/augmentations.py",
+      "sha256": "b890edcfddd2ab251984b62114d63eb2ff63f36409e0038ccccd4ece8ead64d3",
+      "bytes": 2312
+    },
+    {
+      "path": "src/dataset/base.py",
+      "sha256": "b4f47d063cb7ef9a8c2dda7d6b032ebceb758dae1816927232247207b186e78a",
+      "bytes": 2957
+    },
+    {
+      "path": "src/dataset/data_module.py",
+      "sha256": "2c2608eed7b6700f7403fe156b9228726b7820029491eea79aa15df805001f10",
+      "bytes": 2666
+    },
+    {
+      "path": "src/dataset/dataset.py",
+      "sha256": "d76378eca904f13071ce6891a8c3ac5b4c94cda0ad6163a77e0a3e81f5a012f1",
+      "bytes": 9313
+    },
+    {
+      "path": "src/encoders/_common.py",
+      "sha256": "1a419d242ba3bf702f09a100d256d2e6a4409605ec7dd2485f7353ede2b2a401",
+      "bytes": 526
+    },
+    {
+      "path": "src/encoders/clip_encoder.py",
+      "sha256": "3b374cb11d01368a044fa293755326df023db83d42f5ac8e05270a8c2778d317",
+      "bytes": 1728
+    },
+    {
+      "path": "src/encoders/dino_encoder.py",
+      "sha256": "9fb52f6aad8a6e26f1b0a52d2841bc2af5be49b39a98d747f3aced45c1f0af1f",
+      "bytes": 2291
+    },
+    {
+      "path": "src/encoders/perception_encoder.py",
+      "sha256": "3bd9041b3f663f6f885a90c70f6414aa9f6e64af5bac0d34143e92a014b96640",
+      "bytes": 1559
+    },
+    {
+      "path": "src/exp/__init__.py",
+      "sha256": "96672f97466b62ea49113a7383ac1a2a9908ab072373d6fda3b9c3e7c4e8655e",
+      "bytes": 360
+    },
+    {
+      "path": "src/exp/examples.py",
+      "sha256": "1977aad5819891ec119eb2f8a965f05352ca77ac6a128ef71212e9aad699ec2d",
+      "bytes": 3203
+    },
+    {
+      "path": "src/exp/third_party.py",
+      "sha256": "0faba255c66913955e8d9daad6f60fa4151da54eae518221bd657ccaea9eaa94",
+      "bytes": 2611
+    },
+    {
+      "path": "src/exp/wacv.sh",
+      "sha256": "326f24a701d4b5f6ed7a9d86f576e39d41994e9268173af6034cd129d7bc75c9",
+      "bytes": 9619
+    },
+    {
+      "path": "src/exp/wacv_rebuttal.py",
+      "sha256": "99105b26e910accc0b8f0b331e1f539c3e9313d5e2c5cb1b544ae8f60e133923",
+      "bytes": 10691
+    },
+    {
+      "path": "src/exp/wacv_rebuttal_aug_robustness.py",
+      "sha256": "b25e8ac7f8bc373a6e902320b47313741cf85afe14f3730e0ba54f48148870dd",
+      "bytes": 4300
+    },
+    {
+      "path": "src/exp/wacv_rebuttal_paired_unpaired.py",
+      "sha256": "72f81ddbf21098e2704a3f0da314730ac93160cac7c2a4bf47bd588ff86520d9",
+      "bytes": 5404
+    },
+    {
+      "path": "src/heads/head.py",
+      "sha256": "1f6e75491422cc8b3d2eaf0ab13de7834cfc4d8e00277f5f7d9703b1c47ee085",
+      "bytes": 1308
+    },
+    {
+      "path": "src/hf/modeling_gend.py",
+      "sha256": "80ddcc215820027d8da0be6e63b2b73b70c34a92693ad8832059423c95b87a63",
+      "bytes": 5311
+    },
+    {
+      "path": "src/loss.py",
+      "sha256": "7d553457cce91ca27f98760d89540d086b0d8377c16e422f3217fc16cd594914",
+      "bytes": 2878
+    },
+    {
+      "path": "src/losses/unifalign.py",
+      "sha256": "f751bd7e4e9d11750dabac9f5e0cdb5e61014f9c872ae3bb77ba162f7f7adf49",
+      "bytes": 2584
+    },
+    {
+      "path": "src/metrics.py",
+      "sha256": "5744c7c4a3cb4063a903c04cd2ee76adb45ac435762b7ec5b90f030c94d61e72",
+      "bytes": 6952
+    },
+    {
+      "path": "src/model/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "src/model/base.py",
+      "sha256": "0215ddf160d3049931fd8a09ede7c34ef4fb8b1f1fa35e1c7086833200cb7cf1",
+      "bytes": 16917
+    },
+    {
+      "path": "src/model/effort/model.py",
+      "sha256": "823353efcef586d50b348fd32530cef0ac2193d48d5881dd36cb566a9cd7cc0c",
+      "bytes": 14108
+    },
+    {
+      "path": "src/model/Effort.py",
+      "sha256": "7d09e99cec664ad31fd4771439845a0df44a32feafe278a6789ed720e1ae9aa2",
+      "bytes": 2628
+    },
+    {
+      "path": "src/model/forada/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "src/model/forada/adapters/adapter.py",
+      "sha256": "9f91246bb56d5b93938c3f284f100231a1ca5a99ba4291ebd8cbb1fe9d2b5d03",
+      "bytes": 5824
+    },
+    {
+      "path": "src/model/forada/attn.py",
+      "sha256": "5b09c9b7b0093d9c3b2f4b0b335d5cc83b8f13e29a5109206f368fc1ae77d049",
+      "bytes": 4285
+    },
+    {
+      "path": "src/model/forada/clip/__init__.py",
+      "sha256": "f6ddc7cbe2e119c937398de04e4d064976cc0110c5618bc7312fa595967ae3b4",
+      "bytes": 21
+    },
+    {
+      "path": "src/model/forada/clip/bpe_simple_vocab_16e6.txt.gz",
+      "sha256": "924691ac288e54409236115652ad4aa250f48203de50a9e4722a6ecd48d6804a",
+      "bytes": 1356917
+    },
+    {
+      "path": "src/model/forada/clip/clip.py",
+      "sha256": "479945dd7e42d55e9446360f8a1b1c8fafafb135bfb8e8ca9280bc5e6b5631fa",
+      "bytes": 9800
+    },
+    {
+      "path": "src/model/forada/clip/model.py",
+      "sha256": "50a70cb7e65bc354d3113b63ea7a741baaf93ec2306bb63d7df7cbfe7044fc51",
+      "bytes": 19957
+    },
+    {
+      "path": "src/model/forada/clip/simple_tokenizer.py",
+      "sha256": "cd0aa532e91aa2410d39889bc79e31cd991846672da4447a5f0647ced627cb68",
+      "bytes": 4839
+    },
+    {
+      "path": "src/model/forada/config.yaml",
+      "sha256": "a992cb8a70890653b1a5ae82179f9d6f1ceb27c3cf6f4ac90b80801f0a17fac7",
+      "bytes": 3857
+    },
+    {
+      "path": "src/model/forada/ds.py",
+      "sha256": "108449382ecda1f5e461fde156688658086ac76053c290d199d0da057cacd72b",
+      "bytes": 3425
+    },
+    {
+      "path": "src/model/forada/layer.py",
+      "sha256": "c0d3da15ebf18b01687aa6a2cf7353ea4258ef1aa134e8d9625499069943a1c0",
+      "bytes": 6475
+    },
+    {
+      "path": "src/model/ForAda.py",
+      "sha256": "55d332529e0531e99efd5971ff8a4b3d43a26ef2715ce678ecc1024574b32e6a",
+      "bytes": 3885
+    },
+    {
+      "path": "src/model/fsfm/models_vit.py",
+      "sha256": "3fdf85aa7092c425a6717e091ba4e7851a00cb792226a23a618418b7b99980d7",
+      "bytes": 6343
+    },
+    {
+      "path": "src/model/fsfm/models_vit_fs_adapter.py",
+      "sha256": "32bdffc8989724018e45a1d90190b5435d2a3044eb5ad68f42584df58ec156f9",
+      "bytes": 4870
+    },
+    {
+      "path": "src/model/FSFM.py",
+      "sha256": "f6240cb793a8386f857428a0150db1132b47afa72f169a203239d8d39ad16a00",
+      "bytes": 4488
+    },
+    {
+      "path": "src/model/GenD.py",
+      "sha256": "2e7f5e9d7251c5e743b6bcc087e86cb7084267eaaa5ae95a0973a4a115f6242a",
+      "bytes": 14044
+    },
+    {
+      "path": "src/model/GenDHF.py",
+      "sha256": "af67f6432ae0820b84a0e2f43a2dc9bd18f0b9682644f3f00fe0907f1453baee",
+      "bytes": 1916
+    },
+    {
+      "path": "src/plots.py",
+      "sha256": "26ae76e13a379c3e76b48d4da74eb73ddaabb23ea5dd2ff6c79008efd8410fec",
+      "bytes": 11182
+    },
+    {
+      "path": "src/retinaface.py",
+      "sha256": "23d69a96dcbc066ccd98db01a20d31ea406a6b73422baaee302c6db59aecd7d1",
+      "bytes": 13039
+    },
+    {
+      "path": "src/utils/checks.py",
+      "sha256": "a2b923111eb05b9dae1ef1dd41f8607ae9af0267520f93a5fe1d69d564140a5d",
+      "bytes": 2360
+    },
+    {
+      "path": "src/utils/constants.py",
+      "sha256": "2acc94c137f2068d78b9f2075f9aa03f069591fbc3cc657ba7fdb6d7b3e6e070",
+      "bytes": 301
+    },
+    {
+      "path": "src/utils/decorators.py",
+      "sha256": "245aaaba5747d5b2e3a9f8dd7032a8443ab01ec4baa9adde3a1061c3aa8f6daa",
+      "bytes": 1345
+    },
+    {
+      "path": "src/utils/files.py",
+      "sha256": "51d739bc72e6c05a1beb6246cc1ce2078332cc2a12827abca87ae5ec117d5fdc",
+      "bytes": 29425
+    },
+    {
+      "path": "src/utils/logger.py",
+      "sha256": "5847a951cafaaa080895fcd7ac48c80bbc91efc161beeb410a4e79fe93f5f8fa",
+      "bytes": 1043
+    },
+    {
+      "path": "src/utils/model_checkpoint.py",
+      "sha256": "955b6f88b669353e0703370679bc7b0e577c9eea6d9cf3281e26a2e055813bcd",
+      "bytes": 1928
+    },
+    {
+      "path": "src/utils/silencer.py",
+      "sha256": "ed0bfa07662c0612095b74eeb316055737368d555bf48fd51088f820eba1b223",
+      "bytes": 1325
+    },
+    {
+      "path": "src/utils/wb.py",
+      "sha256": "ac92e9faf6ff913658f85d203ee919274cad95fedf9d215bf08b1ebc64ad16ec",
+      "bytes": 2641
+    }
+  ],
+  "unchanged_copy": true,
+  "excluded": [
+    ".git",
+    "__pycache__",
+    ".pyc"
+  ],
+  "publication_exclusions": {
+    "datasets/CDFv2/Celeb-real/id0_0000/000.png": "Upstream sample data/media, omitted from source distribution",
+    "datasets/CDFv2/Celeb-real/id0_0000/015.png": "Upstream sample data/media, omitted from source distribution",
+    "datasets/CDFv2/Celeb-real/id0_0000/030.png": "Upstream sample data/media, omitted from source distribution",
+    "datasets/CDFv2/Celeb-real/id0_0000/045.png": "Upstream sample data/media, omitted from source distribution",
+    "datasets/CDFv2/Celeb-synthesis/id0_id1_0000/000.png": "Upstream sample data/media, omitted from source distribution",
+    "datasets/CDFv2/Celeb-synthesis/id0_id1_0000/015.png": "Upstream sample data/media, omitted from source distribution",
+    "datasets/CDFv2/Celeb-synthesis/id0_id1_0000/030.png": "Upstream sample data/media, omitted from source distribution",
+    "datasets/CDFv2/Celeb-synthesis/id0_id1_0000/045.png": "Upstream sample data/media, omitted from source distribution",
+    "datasets/CDFv2/YouTube-real/00000/000.png": "Upstream sample data/media, omitted from source distribution",
+    "datasets/CDFv2/YouTube-real/00000/014.png": "Upstream sample data/media, omitted from source distribution",
+    "datasets/CDFv2/YouTube-real/00000/028.png": "Upstream sample data/media, omitted from source distribution",
+    "datasets/CDFv2/YouTube-real/00000/043.png": "Upstream sample data/media, omitted from source distribution",
+    "datasets/FF/DF/000_003/000.png": "Upstream sample data/media, omitted from source distribution",
+    "datasets/FF/DF/000_003/012.png": "Upstream sample data/media, omitted from source distribution",
+    "datasets/FF/DF/000_003/025.png": "Upstream sample data/media, omitted from source distribution",
+    "datasets/FF/DF/000_003/038.png": "Upstream sample data/media, omitted from source distribution",
+    "datasets/FF/F2F/000_003/000.png": "Upstream sample data/media, omitted from source distribution",
+    "datasets/FF/F2F/000_003/009.png": "Upstream sample data/media, omitted from source distribution",
+    "datasets/FF/F2F/000_003/019.png": "Upstream sample data/media, omitted from source distribution",
+    "datasets/FF/F2F/000_003/029.png": "Upstream sample data/media, omitted from source distribution",
+    "datasets/FF/FS/000_003/000.png": "Upstream sample data/media, omitted from source distribution",
+    "datasets/FF/FS/000_003/009.png": "Upstream sample data/media, omitted from source distribution",
+    "datasets/FF/FS/000_003/019.png": "Upstream sample data/media, omitted from source distribution",
+    "datasets/FF/FS/000_003/029.png": "Upstream sample data/media, omitted from source distribution",
+    "datasets/FF/NT/000_003/000.png": "Upstream sample data/media, omitted from source distribution",
+    "datasets/FF/NT/000_003/009.png": "Upstream sample data/media, omitted from source distribution",
+    "datasets/FF/NT/000_003/019.png": "Upstream sample data/media, omitted from source distribution",
+    "datasets/FF/NT/000_003/029.png": "Upstream sample data/media, omitted from source distribution",
+    "datasets/FF/real/000/000.png": "Upstream sample data/media, omitted from source distribution",
+    "datasets/FF/real/000/012.png": "Upstream sample data/media, omitted from source distribution",
+    "datasets/FF/real/000/025.png": "Upstream sample data/media, omitted from source distribution",
+    "datasets/FF/real/000/038.png": "Upstream sample data/media, omitted from source distribution",
+    "media/gradio.png": "Upstream sample data/media, omitted from source distribution",
+    "src/model/forada/clip/bpe_simple_vocab_16e6.txt.gz": "Unused ForAda CLIP vocabulary; PE encoder does not depend on it"
+  },
+  "publication_note": "Original snapshot inventory retained; published Python/config/text sources remain byte-for-byte unchanged. No upstream images or unused compressed CLIP vocabulary are published in this project directory."
+}

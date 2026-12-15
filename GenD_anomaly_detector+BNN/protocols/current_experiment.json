@@ -1,0 +1,42 @@
+{
+  "protocol": "train_validation_test_manual_threshold_v1",
+  "status": "bnn_core_corrected_cpu_verified_real_manifest_pending",
+  "roles": {
+    "train": "real only; fit temporal encoder and Bayesian head",
+    "validation": "real/fake scoring and manual threshold; real subset alone computes validation ELBO",
+    "test": "score/report with fixed model and manual validation threshold; no fitting or threshold selection"
+  },
+  "separation": "group people and original-source families before frame/window extraction; supplied video/source IDs are checked",
+  "encoder": "previous CelebDF fine-tuned ln_b128_s42; frozen in this stage",
+  "models": [
+    "GenD-frame-BNN-mean32",
+    "GenD-frame-BNN-majority32",
+    "GenD-temporal-mean-BNN",
+    "GenD-CNN1d-BNN",
+    "GenD-TCN-BNN"
+  ],
+  "threshold": "manual after inspecting validation scores; no quantile or target FPR",
+  "primary_metric": "mAP",
+  "mAP_definition": "macro mean of continuous-score AP_real and AP_fake; author definition unconfirmed",
+  "paper_result_items": [
+    "per-generator mAp tables",
+    "score distributions",
+    "optional measured training fractions",
+    "blur/JPEG/resize mAp curves"
+  ],
+  "posterior_score": "A raw MC mean; B1 predictive log density; B2 moment-matched log density, paired draws",
+  "video_aggregation": "frame mean continuous score or explicit manual frame threshold majority; ties fake. Temporal default single registered 32-frame window; minimum only explicit legacy_nonoverlapping.",
+  "selection": "real validation ELBO minimum; not the paper's underspecified accuracy/test-based selection",
+  "remaining_reconstruction_assumptions": [
+    "c=1 initial choice",
+    "alpha=beta=1 initial choice",
+    "real validation ELBO checkpoint rule differs from paper accuracy description",
+    "fixed SGD based on Stable behavior, paper schedule not confirmed"
+  ],
+  "real_training_started": false,
+  "legacy_results_modified": false,
+  "updated": "2026-12-15",
+  "implementation_status_document": "docs/IMPLEMENTATION_STATUS_2026-12-15.md",
+  "optimizer": "fixed SGD lr=1e-3 no additional clipping",
+  "loss_scaling": "dataset_plate N/B likelihood global KL once; full-data sum objective"
+}

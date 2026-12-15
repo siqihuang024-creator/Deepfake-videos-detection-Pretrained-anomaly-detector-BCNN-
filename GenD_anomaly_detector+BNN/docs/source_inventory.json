@@ -1,0 +1,726 @@
+{
+  "paper": {
+    "filename": "Data-agnostic Face Image Synthesis Detection using Bayesian CNNs.pdf",
+    "sha256": "412dec59052093cbf947488f3216279ce9a9626123bc94624e9c39a67f177133"
+  },
+  "author_files": [
+    {
+      "file": "DBN_says_no/Main.py",
+      "sha256": "e3b8aa962fc1f0512f0562286e130f5e8a8181a411904e70a34d0d04f902cdcd",
+      "bytes": 8694,
+      "relevant_lines": [
+        {
+          "line": 51,
+          "text": "def model(x_data, y_data):",
+          "commented": false
+        },
+        {
+          "line": 67,
+          "text": "pyro.sample(\"obs\", Categorical(logits=lhat), obs=y_data)",
+          "commented": false
+        },
+        {
+          "line": 73,
+          "text": "def guide(x_data, y_data):",
+          "commented": false
+        },
+        {
+          "line": 106,
+          "text": "svi = SVI(model, guide, optim, loss=Trace_ELBO())",
+          "commented": false
+        },
+        {
+          "line": 115,
+          "text": "loss += svi.step(data[0].view(-1,28*28), data[1])",
+          "commented": false
+        },
+        {
+          "line": 125,
+          "text": "mean = torch.mean(torch.stack(yhats), 0)",
+          "commented": false
+        },
+        {
+          "line": 157,
+          "text": "#mean = torch.mean(torch.stack(yhats), 0)",
+          "commented": true
+        }
+      ]
+    },
+    {
+      "file": "Debug.py",
+      "sha256": "5b0c93e8eaecc32acbd39ac1bf6379ff9adf69e8c659f491a92cedefadaee609",
+      "bytes": 173,
+      "relevant_lines": []
+    },
+    {
+      "file": "LIB_BCNN.py",
+      "sha256": "4a782401c174a6fbcfa7e89e883470fc90f489527040acc0cabcec5c637a155d",
+      "bytes": 13339,
+      "relevant_lines": [
+        {
+          "line": 42,
+          "text": "def model(x_data, y_data, Model):",
+          "commented": false
+        },
+        {
+          "line": 57,
+          "text": "#pyro.sample(\"obs\", Categorical(logits=lhat).to_event(event_dim), obs=y_data)",
+          "commented": true
+        },
+        {
+          "line": 59,
+          "text": "def guide(x_data, y_data, Model):",
+          "commented": false
+        },
+        {
+          "line": 94,
+          "text": "mean = torch.mean(torch.stack(Y_hat), 0)",
+          "commented": false
+        },
+        {
+          "line": 103,
+          "text": "mean = torch.mean(torch.stack(Y_hat), 0)",
+          "commented": false
+        },
+        {
+          "line": 151,
+          "text": "#scheduler = pyro.optim.ExponentialLR({'optimizer': optimizer, 'optim_args': {'lr': Options.LR}, 'gamma': 0.1})",
+          "commented": true
+        },
+        {
+          "line": 155,
+          "text": "svi = SVI(model, guide, scheduler, loss=TraceGraph_ELBO())",
+          "commented": false
+        },
+        {
+          "line": 159,
+          "text": "#svi = SVI(model, guide, optimizer, loss=TraceGraph_ELBO())",
+          "commented": true
+        },
+        {
+          "line": 186,
+          "text": "loss = svi.step(x, y, Model)",
+          "commented": false
+        }
+      ]
+    },
+    {
+      "file": "LIB_BCNN_mod.py",
+      "sha256": "49ffbf15adc6ec25779a79689ef9bfc7d1ebb99eb377a7c8e901dc88e4a8638f",
+      "bytes": 12237,
+      "relevant_lines": [
+        {
+          "line": 23,
+          "text": "class BCNN(nn.Module):",
+          "commented": false
+        },
+        {
+          "line": 40,
+          "text": "def model(x_data, y_data, Model):",
+          "commented": false
+        },
+        {
+          "line": 55,
+          "text": "#pyro.sample(\"obs\", Categorical(logits=lhat).to_event(event_dim), obs=y_data)",
+          "commented": true
+        },
+        {
+          "line": 57,
+          "text": "def guide(x_data, y_data, Model):",
+          "commented": false
+        },
+        {
+          "line": 90,
+          "text": "mean = torch.mean(torch.stack(Y_hat), 0)",
+          "commented": false
+        },
+        {
+          "line": 99,
+          "text": "mean = torch.mean(torch.stack(Y_hat), 0)",
+          "commented": false
+        },
+        {
+          "line": 147,
+          "text": "scheduler = pyro.optim.ExponentialLR({'optimizer': optimizer, 'optim_args': {'lr': Options.LR}, 'gamma': 0.1})",
+          "commented": false
+        },
+        {
+          "line": 148,
+          "text": "svi = SVI(model, guide, scheduler, loss=TraceGraph_ELBO())",
+          "commented": false
+        },
+        {
+          "line": 152,
+          "text": "#svi = SVI(model, guide, optimizer, loss=TraceGraph_ELBO())",
+          "commented": true
+        },
+        {
+          "line": 155,
+          "text": "Model = BCNN(44944, 512, 1)",
+          "commented": false
+        },
+        {
+          "line": 176,
+          "text": "loss = svi.step(x, y, Model)\t/  len(x)",
+          "commented": false
+        },
+        {
+          "line": 224,
+          "text": "Model = BCNN(44944, 512, 1);",
+          "commented": false
+        },
+        {
+          "line": 340,
+          "text": "Model = BCNN(44944, 512, 1);",
+          "commented": false
+        }
+      ]
+    },
+    {
+      "file": "LIB_BCNN_stable.py",
+      "sha256": "53ea68439b4876f7d4c14ef1e9165920ea59608eb1053fc65ca6d102506a8b88",
+      "bytes": 13766,
+      "relevant_lines": [
+        {
+          "line": 29,
+          "text": "class BCNN(nn.Module):",
+          "commented": false
+        },
+        {
+          "line": 47,
+          "text": "class BCNN(torch.nn.Module):",
+          "commented": false
+        },
+        {
+          "line": 75,
+          "text": "def model(x_data, y_data, Model):",
+          "commented": false
+        },
+        {
+          "line": 90,
+          "text": "#pyro.sample(\"obs\", Categorical(logits=lhat).to_event(event_dim), obs=y_data)",
+          "commented": true
+        },
+        {
+          "line": 92,
+          "text": "def guide(x_data, y_data, Model):",
+          "commented": false
+        },
+        {
+          "line": 125,
+          "text": "mean = torch.mean(torch.stack(Y_hat), 0)",
+          "commented": false
+        },
+        {
+          "line": 134,
+          "text": "mean = torch.mean(torch.stack(Y_hat), 0)",
+          "commented": false
+        },
+        {
+          "line": 183,
+          "text": "scheduler = pyro.optim.ExponentialLR({'optimizer': optimizer, 'optim_args': {'lr': Options.LR}, 'gamma': 0.1})",
+          "commented": false
+        },
+        {
+          "line": 184,
+          "text": "svi = SVI(model, guide, scheduler, loss=TraceGraph_ELBO())",
+          "commented": false
+        },
+        {
+          "line": 188,
+          "text": "#svi = SVI(model, guide, optimizer, loss=TraceGraph_ELBO())",
+          "commented": true
+        },
+        {
+          "line": 191,
+          "text": "#Model = BCNN(44944, 512, 1)",
+          "commented": true
+        },
+        {
+          "line": 192,
+          "text": "Model = BCNN(15488, 512, 1)",
+          "commented": false
+        },
+        {
+          "line": 213,
+          "text": "loss = svi.step(x, y, Model)\t/  len(x)",
+          "commented": false
+        },
+        {
+          "line": 265,
+          "text": "#Model = BCNN(44944, 512, 1);",
+          "commented": true
+        },
+        {
+          "line": 266,
+          "text": "Model = BCNN(15488, 512, 1);",
+          "commented": false
+        },
+        {
+          "line": 389,
+          "text": "Model = BCNN(44944, 512, 1);",
+          "commented": false
+        }
+      ]
+    },
+    {
+      "file": "LIB_BCNN_stable_annotated.py",
+      "sha256": "297b6ee46aa5336e5302427e989302783394398389e3226108d6a1a10b06dd56",
+      "bytes": 24532,
+      "relevant_lines": [
+        {
+          "line": 8,
+          "text": "#   - BCNN 网络结构和论文 Table 1 几乎逐层对应（见下方 class BCNN）。",
+          "commented": true
+        },
+        {
+          "line": 48,
+          "text": "class BCNN(nn.Module):",
+          "commented": false
+        },
+        {
+          "line": 83,
+          "text": "class BCNN(torch.nn.Module):",
+          "commented": false
+        },
+        {
+          "line": 120,
+          "text": "#   2) 似然：代码里没有任何带 obs= 的 pyro.sample（第 90 行的观测语句被注释掉了），",
+          "commented": true
+        },
+        {
+          "line": 124,
+          "text": "#   也就是说，svi.step 实际上只是把 fc 层的分布拉向 N(1,1)；卷积层收不到任何梯度，",
+          "commented": true
+        },
+        {
+          "line": 128,
+          "text": "def model(x_data, y_data, Model):",
+          "commented": false
+        },
+        {
+          "line": 145,
+          "text": "#pyro.sample(\"obs\", Categorical(logits=lhat).to_event(event_dim), obs=y_data)",
+          "commented": true
+        },
+        {
+          "line": 152,
+          "text": "def guide(x_data, y_data, Model):",
+          "commented": false
+        },
+        {
+          "line": 187,
+          "text": "mean = torch.mean(torch.stack(Y_hat), 0)",
+          "commented": false
+        },
+        {
+          "line": 205,
+          "text": "mean = torch.mean(torch.stack(Y_hat), 0)",
+          "commented": false
+        },
+        {
+          "line": 257,
+          "text": "#   代码：SGD + ExponentialLR(gamma=0.1) + TraceGraph_ELBO  ✓",
+          "commented": true
+        },
+        {
+          "line": 270,
+          "text": "scheduler = pyro.optim.ExponentialLR({'optimizer': optimizer, 'optim_args': {'lr': Options.LR}, 'gamma': 0.1})",
+          "commented": false
+        },
+        {
+          "line": 271,
+          "text": "svi = SVI(model, guide, scheduler, loss=TraceGraph_ELBO())",
+          "commented": false
+        },
+        {
+          "line": 275,
+          "text": "#svi = SVI(model, guide, optimizer, loss=TraceGraph_ELBO())",
+          "commented": true
+        },
+        {
+          "line": 278,
+          "text": "#Model = BCNN(44944, 512, 1)",
+          "commented": true
+        },
+        {
+          "line": 279,
+          "text": "Model = BCNN(15488, 512, 1)",
+          "commented": false
+        },
+        {
+          "line": 297,
+          "text": "# 【对照】这里就是之前讨论的\"训练阶段打分\"：每批先 svi.step 更新，再用 posterior 打分，",
+          "commented": true
+        },
+        {
+          "line": 303,
+          "text": "loss = svi.step(x, y, Model)\t/  len(x)",
+          "commented": false
+        },
+        {
+          "line": 368,
+          "text": "#Model = BCNN(44944, 512, 1);",
+          "commented": true
+        },
+        {
+          "line": 369,
+          "text": "Model = BCNN(15488, 512, 1);",
+          "commented": false
+        },
+        {
+          "line": 503,
+          "text": "Model = BCNN(44944, 512, 1);",
+          "commented": false
+        }
+      ]
+    },
+    {
+      "file": "LIB_BCNNGMM.py",
+      "sha256": "58078f4cee0fb0e0e17b977bfc66927ce034db469458fe645558eb56ded6e806",
+      "bytes": 15173,
+      "relevant_lines": [
+        {
+          "line": 23,
+          "text": "class BCNN(torch.nn.Module):",
+          "commented": false
+        },
+        {
+          "line": 44,
+          "text": "def model(x_data, y_data, Model):",
+          "commented": false
+        },
+        {
+          "line": 62,
+          "text": "pyro.sample(\"obs\", Categorical(logits=x_data), obs=y_data)",
+          "commented": false
+        },
+        {
+          "line": 74,
+          "text": "pyro.sample('samples', pyro.distributions.MultivariateNormal(locs[assignment], scales[assignment]), obs = x_data)",
+          "commented": false
+        },
+        {
+          "line": 77,
+          "text": "def guide(x_data, y_data, Model):",
+          "commented": false
+        },
+        {
+          "line": 110,
+          "text": "mean = torch.mean(torch.stack(Y_hat), axis = 0)",
+          "commented": false
+        },
+        {
+          "line": 120,
+          "text": "z = torch.prod(z, axis = 0);",
+          "commented": false
+        },
+        {
+          "line": 173,
+          "text": "scheduler = pyro.optim.ExponentialLR({'optimizer': optimizer, 'optim_args': {'lr': Options.LR}, 'gamma': 0.1})",
+          "commented": false
+        },
+        {
+          "line": 174,
+          "text": "svi = SVI(model, guide, scheduler, loss=TraceGraph_ELBO())",
+          "commented": false
+        },
+        {
+          "line": 178,
+          "text": "#svi = SVI(model, guide, optimizer, loss=TraceGraph_ELBO())",
+          "commented": true
+        },
+        {
+          "line": 182,
+          "text": "Model = BCNN(2704, 512, 16);",
+          "commented": false
+        },
+        {
+          "line": 203,
+          "text": "loss = svi.step(x, y, Model)\t/  len(x)",
+          "commented": false
+        },
+        {
+          "line": 243,
+          "text": "loss = svi.step(x, y, Model)\t/  len(x)",
+          "commented": false
+        },
+        {
+          "line": 297,
+          "text": "Model = BCNN(2704, 512, 16);",
+          "commented": false
+        },
+        {
+          "line": 408,
+          "text": "Model = BCNN(2704, 512, 16);",
+          "commented": false
+        }
+      ]
+    },
+    {
+      "file": "LIB_VT32GMM.py",
+      "sha256": "012b953c95f413b26fa7a7a180d68b700b43d426e42951cc4f7730b9cb5bd908",
+      "bytes": 12063,
+      "relevant_lines": [
+        {
+          "line": 23,
+          "text": "def model(x_data, y_data, Model):",
+          "commented": false
+        },
+        {
+          "line": 36,
+          "text": "pyro.sample('samples', pyro.distributions.MultivariateNormal(locs[assignment], scales[assignment]), obs = x_data)",
+          "commented": false
+        },
+        {
+          "line": 40,
+          "text": "def guide(x_data, y_data, Model):",
+          "commented": false
+        },
+        {
+          "line": 73,
+          "text": "mean = torch.mean(torch.stack(Y_hat), 0)",
+          "commented": false
+        },
+        {
+          "line": 82,
+          "text": "z = torch.mean(z, 0);",
+          "commented": false
+        },
+        {
+          "line": 124,
+          "text": "scheduler = pyro.optim.ExponentialLR({'optimizer': optimizer, 'optim_args': {'lr': Options.LR}, 'gamma': 0.1})",
+          "commented": false
+        },
+        {
+          "line": 125,
+          "text": "svi = SVI(model, guide, scheduler, loss=TraceGraph_ELBO())",
+          "commented": false
+        },
+        {
+          "line": 129,
+          "text": "#svi = SVI(model, guide, optimizer, loss=TraceGraph_ELBO())",
+          "commented": true
+        },
+        {
+          "line": 133,
+          "text": "Model = BCNN(44944, 512, 8)",
+          "commented": false
+        },
+        {
+          "line": 152,
+          "text": "loss = svi.step(x, y, Model)\t/  len(x)",
+          "commented": false
+        },
+        {
+          "line": 218,
+          "text": "Model = BCNN(44944, 512, 1);",
+          "commented": false
+        },
+        {
+          "line": 334,
+          "text": "Model = BCNN(44944, 512, 3);",
+          "commented": false
+        }
+      ]
+    },
+    {
+      "file": "Main.py",
+      "sha256": "9ffc1b149f15892c07e0b0483b80be13953a72131b11b86948db623ae77a6a84",
+      "bytes": 3964,
+      "relevant_lines": []
+    },
+    {
+      "file": "Model.py",
+      "sha256": "2128234ceb7571c6c04a9e90ddc3108a3624b747e785942c5659c4b1f4d9c668",
+      "bytes": 4264,
+      "relevant_lines": [
+        {
+          "line": 35,
+          "text": "def model(x_data, y_data):",
+          "commented": false
+        },
+        {
+          "line": 47,
+          "text": "pyro.sample(\"obs\", Categorical(logits=lhat), obs=y_data)",
+          "commented": false
+        },
+        {
+          "line": 49,
+          "text": "#pyro.sample(\"obs\", Categorical(logits=lhat).to_event(event_dim), obs=y_data)",
+          "commented": true
+        },
+        {
+          "line": 51,
+          "text": "def guide(x_data, y_data):",
+          "commented": false
+        },
+        {
+          "line": 84,
+          "text": "mean = torch.mean(torch.stack(Y_hat), 0)",
+          "commented": false
+        },
+        {
+          "line": 93,
+          "text": "mean = torch.mean(torch.stack(Y_hat), 0)",
+          "commented": false
+        }
+      ]
+    },
+    {
+      "file": "PoC/PoC_BNN.py",
+      "sha256": "edf0a5ec36dd4cb02a26703f0081a0d77b2562527b60fdaa849668941ba8cacc",
+      "bytes": 1815,
+      "relevant_lines": [
+        {
+          "line": 37,
+          "text": "obs = pyro.sample(\"obs\", dist.Normal(mean, sigma), obs=y)",
+          "commented": false
+        },
+        {
+          "line": 46,
+          "text": "svi= SVI(model, guide, optimizer, loss=Trace_ELBO())",
+          "commented": false
+        },
+        {
+          "line": 52,
+          "text": "svi.step(X,y)",
+          "commented": false
+        }
+      ]
+    },
+    {
+      "file": "PoC/PoC_MVG.py",
+      "sha256": "667be4da936f05c62c03db7339dfbe1a281d2bfa6edaa9659df911b3afa900a6",
+      "bytes": 3483,
+      "relevant_lines": [
+        {
+          "line": 10,
+          "text": "assignment_probs = pyro.param('assignment_probs', torch.ones(len(x), K, device = Device) / K, constraint = torch.distributions.constraints.unit_interval)",
+          "commented": false
+        },
+        {
+          "line": 17,
+          "text": "svi = pyro.infer.SVI(model, full_guide, optim, loss = pyro.infer.TraceEnum_ELBO(max_iarange_nesting = 1));",
+          "commented": false
+        },
+        {
+          "line": 25,
+          "text": "def model(x):",
+          "commented": false
+        },
+        {
+          "line": 35,
+          "text": "pyro.sample('samples', pyro.distributions.MultivariateNormal(locs[assignment], scales[assignment]), obs = x)",
+          "commented": false
+        },
+        {
+          "line": 62,
+          "text": "loss = svi.step(x);",
+          "commented": false
+        }
+      ]
+    },
+    {
+      "file": "primitives.py",
+      "sha256": "bc930f39859140179623ae5953174e7a97bc4bd2c9693795689a299f106e3586",
+      "bytes": 18453,
+      "relevant_lines": [
+        {
+          "line": 79,
+          "text": "obs = kwargs.pop(\"obs\", None)",
+          "commented": false
+        },
+        {
+          "line": 127,
+          "text": "sample(name, unit_dist, obs=unit_value)",
+          "commented": false
+        },
+        {
+          "line": 149,
+          "text": "obs=value, infer={\"_deterministic\": True})",
+          "commented": false
+        },
+        {
+          "line": 164,
+          "text": "def model(data):",
+          "commented": false
+        },
+        {
+          "line": 170,
+          "text": "def model(data):",
+          "commented": false
+        },
+        {
+          "line": 259,
+          "text": "...         obs = sample('obs_{}'.format(i), dist.Normal(loc, scale), obs=data[i])",
+          "commented": false
+        },
+        {
+          "line": 263,
+          "text": "...     obs = sample('obs', dist.Normal(loc, scale), obs=data)",
+          "commented": false
+        },
+        {
+          "line": 267,
+          "text": "...     obs = sample('obs', dist.Normal(loc, scale), obs=data[ind])",
+          "commented": false
+        },
+        {
+          "line": 272,
+          "text": "...     obs = sample('obs', dist.Normal(loc, scale), obs=data[ind])",
+          "commented": false
+        }
+      ]
+    },
+    {
+      "file": "History.sh",
+      "sha256": "a8ab2163cf8ca1030ca3bf2dca69e18a1960b5dfd77ce9248949d4ca7bfa03d8",
+      "bytes": 604,
+      "relevant_lines": []
+    },
+    {
+      "file": "Run_0.sh",
+      "sha256": "ee4fb2e68f321e8193c888f0c0bd6b927082c1fea054490f8e8313548c971c7d",
+      "bytes": 521,
+      "relevant_lines": []
+    },
+    {
+      "file": "Run_1.sh",
+      "sha256": "5c57fd9ed69ac90303859093c7d0b8fa9faafaaad87ce8dd4238bd493a5f5262",
+      "bytes": 261,
+      "relevant_lines": []
+    },
+    {
+      "file": "Run_2.sh",
+      "sha256": "52acc72ce8c1dbc96b63999f1f021f8e842d36c328ec5ea91631a9b1c4e6dac5",
+      "bytes": 520,
+      "relevant_lines": []
+    },
+    {
+      "file": "Run_3.sh",
+      "sha256": "102a9f49a8e01c6e07700e3abacda142d71129ab40b884ffd974e982fdf105f3",
+      "bytes": 520,
+      "relevant_lines": []
+    },
+    {
+      "file": "Test.sh",
+      "sha256": "e1ed4be1ce05c93a70b33708a05fdad7b8366cb370283bfa7019052c41b4fb99",
+      "bytes": 690,
+      "relevant_lines": []
+    },
+    {
+      "file": "Train.sh",
+      "sha256": "25e06e1d3eeeae217a082bfb12bdb5ccbb7535303a8df9cafb49adf533cc847a",
+      "bytes": 93,
+      "relevant_lines": []
+    },
+    {
+      "file": "Visualize.sh",
+      "sha256": "97295c75d97c6302249c20935ba9a302685494db44ed1d705260f01c247f8438",
+      "bytes": 384,
+      "relevant_lines": []
+    }
+  ],
+  "note": "Inventory records active/commented text, not proof that the supplied version produced published results"
+}

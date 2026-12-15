@@ -1,0 +1,202 @@
+{
+  "status": "core_implemented_remaining_data_protocol_pending",
+  "updated": "2026-12-15",
+  "source_chat_id": "01a25b83-25b1-7ac0-a789-bd14393f18a4",
+  "source_chat_title": "翻译并讲解 TraceEnum_ELBO",
+  "plan_document": "docs/BNN_UPDATE_PLAN_2026-12-13.md",
+  "author_feedback_status": "reported in delegated final conclusions; communication originals not independently inspected here",
+  "author_confirmed_as_reported": [
+    "real-only BNN target is a constant c; numeric value not confirmed",
+    "Figure 3 uses Stable posterior sample-output averaging, not confirmed MAP-only scoring",
+    "author suggests making better use of posterior draws (averaging outputs over draws 'makes no sense'; more draws may add noise); GMM version admitted wrong and irrelevant to the paper's experiments"
+  ],
+  "preserved_research_routes": [
+    "GenD-frame-BNN-majority32",
+    "GenD-TCN-BNN",
+    "GenD-temporal-mean-BNN",
+    "GenD-CNN1d-BNN",
+    "candidate video-backbone encoders with common downstream BNN"
+  ],
+  "training_plan": {
+    "posterior": "learnable Gaussian weight guide, not Delta",
+    "likelihood": "Normal(c; network output, observation_sigma^2)",
+    "c": "fixed configurable; initial implementation choice 1, not author-confirmed numeric value",
+    "alpha": "fixed configurable; prior mean 0 as in paper N(0, alpha^-1 I), not author code N(1,1)",
+    "noise_models": [
+      "fixed beta baseline with validation-tuned configurable precision",
+      "learnable positive observation scale as an explicitly specified comparison, selected on validation detection performance"
+    ],
+    "inference": "SVI with TraceGraph_ELBO",
+    "scaling": "full-data ELBO or consistently normalized equivalent; minibatch likelihood N/B and global KL once",
+    "guide_sigma_init": "Mainline retains author Stable: randn means, randn rho and softplus(rho) std; small rho=-5 only an explicitly separate optional experiment, not default.",
+    "fixed_beta_tuning": "real/fake validation detection metric; real subset alone for checkpoint ELBO",
+    "beta_fixed_or_learned_in_paper": "not established; compare experimentally under latest user authorization, not attributed to author sampling-noise comment",
+    "deferred_noise_models": [
+      "Specific prior/guide for latent sigma inference, e.g. LogNormal, not automatically selected; distinguish it from directly estimating a positive scale."
+    ],
+    "optimizer": "SGD lr=1e-3 fixed; no momentum/weight decay; default mainline no gradient clipping",
+    "scheduler_policy": "fixed lr=1e-3 implemented; not claimed confirmed paper schedule"
+  },
+  "scoring_plan": {
+    "A": "mean raw network output; author-code baseline",
+    "B1": "logsumexp log Normal(c; output_s, sigma_s^2) minus log S; main candidate",
+    "B2": "log density at c of moment-matched Gaussian with mean(output) and Var_empirical(output)+mean(sigma^2)",
+    "draws": [
+      1,
+      10,
+      100,
+      1000
+    ],
+    "pairing": "same joint draws within a trained checkpoint; nested prefixes across S",
+    "S1": "empirical output moment variance zero; B2 equals single-component B1; no estimated weight variance",
+    "not_probabilities": true,
+    "weight_reweighting_or_top_k": "deferred",
+    "eval_mode": "all scoring under Model.eval(): dropout off, BatchNorm running stats",
+    "priority_clarification": "Mean author baseline and B1 improvement candidate compared on same checkpoint/draws; B2 auxiliary; improvement not assumed"
+  },
+  "planned_roles": {
+    "train": "real only; only these observations enter svi.step",
+    "validation": "real and fake; user explicitly authorized hyperparameter/model-variant selection by validation detection performance on 2026-12-14; no svi.step",
+    "test": "sealed until checkpoint, hyperparameters, scoring, S, manual thresholds and video aggregation are fixed; real/fake final evaluation",
+    "model_selection": "retain genuine-validation ELBO for per-run checkpoint selection; compare c, beta and fixed/learned-scale variants on validation detection metric; any change to epoch selection is separate"
+  },
+  "role_change_status": "Real/fake validation scoring supported; real subset alone selects per-run checkpoint. No hyperparameter search run.",
+  "threshold": "manual from real validation scores; same members and rule per noise/scoring/S setting",
+  "video_aggregation": "new baseline uses per-frame majority vote, tie fake; also report mean-frame score and vote-fraction ranking separately. Old runtime min-clip rule is not planned baseline.",
+  "primary_reporting": "retain explicit continuous-score macro mAP convention and score distributions; author mAp formula remains unconfirmed",
+  "runtime_code_modified": true,
+  "training_configs_modified": true,
+  "training_started": false,
+  "sync_sources": [
+    "翻译并讲解 TraceEnum_ELBO",
+    "BCN_SD Claude session sync 2026-12-13 (bcn-sd-44)"
+  ],
+  "baseline_priority": "GenD-frame-BNN-majority32",
+  "voting_baseline_plan": {
+    "status": "bnn_scoring_and_vote_implemented_formal_frame_preparation_pending",
+    "document": "docs/FRAME_VOTING_BASELINE_PLAN_2026-12-14.md",
+    "method_constraint": "Stable architecture/Gaussian guide and paper Gaussian target/ELBO; do not substitute SVDD",
+    "frames": 32,
+    "flow": "GenD per frame -> BNN per frame -> manual frame threshold from real validation -> majority vote",
+    "real_if": "at least 17 real votes",
+    "fake_if": "at least16 fake votes, including tie; real otherwise only if at least17 real votes",
+    "tie_policy": "fake when 16:16; real only with at least17 real votes",
+    "sampling_status": "runtime checks original consecutive indices and increasing PTS; formal full-video/multiface preprocessing pending",
+    "window_policy": "specific track/window/count rule pending; longest valid contiguous track center, one window is a recommendation only",
+    "ranking_candidate": "real vote fraction N_real/32 for video mAP; not P(real)",
+    "later_comparators": [
+      "GenD-CNN1d-BNN",
+      "GenD-TCN-BNN"
+    ],
+    "existing_minimum_clip_score_rule": "not the majority-vote baseline",
+    "runtime_modified": true,
+    "sampling_policy": "detect/align/track faces, then build 32 original-frame-consecutive samples within one identity track and shot; preserve frame_id/PTS/FPS; no compressing missing detections into fake continuity",
+    "coverage": "no padding, identity swapping or cross-gap joins; excluded windows/videos and reasons reported, common frame lists across pipelines",
+    "research_precedent": "LipForensics official data/dataset_clips.py indexes ordered cropped face frames using range(start_idx,end_idx,1), default25; our32 is an explicit adaptation and continuity still checked",
+    "precedent_url": "https://github.com/ahaliassos/LipForensics/blob/main/data/dataset_clips.py",
+    "native_fps": "retain original frames and FPS/PTS; no automatic FPS conversion or interpolation"
+  },
+  "author_sampling_clarification": {
+    "date": "2026-12-14",
+    "source": "user clarification in this chat",
+    "meaning": "More weight-posterior samples may include outputs unhelpful for discrimination; discussion concerns Figure 3 scoring/plotting, not a request to learn observation noise.",
+    "not_a_proven_claim": "Larger S necessarily worsens detection.",
+    "priority": "Stable-style training, original mean-output Figure 3 baseline, same-checkpoint comparisons over S; B1/B2 remain additional proposed scoring candidates.",
+    "plot_unit": "One score/point per input image or frame, not S independent test observations.",
+    "observation_sigma": "Keep explicit fixed configurable likelihood scale initially; inferred sigma is a separate optional deferred extension, not attributed to this author feedback."
+  },
+  "figure3_reporting": {
+    "unit": "one point per input image/frame, S weight draws summarized into one score",
+    "groups": "real and each forgery type",
+    "comparison": "same checkpoint and inputs across S; label A/B1/B2 separately",
+    "video_units": "distinguish frame-level figure from clip/video aggregation",
+    "score_axis": "use logarithmic axes only where values permit; do not disguise log-density as original posterior probability"
+  },
+  "metric_threshold_dependency": "AP on direct scores needs no chosen final decision threshold; video AP on vote fractions depends indirectly on frame threshold gamma.",
+  "strict_method_audit": {
+    "date": "2026-12-14",
+    "document": "docs/BNN_METHOD_AUDIT_2026-12-14.md",
+    "prior": "Paper uses N(0, alpha^-1 I): alpha is precision; current mean=0, precision=1 gives N(0,I).",
+    "optimizer": "SGD, initial lr=1e-3; no added momentum/weight decay or new optimizer.",
+    "scheduler_gap": "Default fixed lr now based on Stable actual behavior; paper schedule unconfirmed",
+    "gradient_clipping_gap": "Main configs now null; extra clipping no longer default",
+    "selection_gap": "Real-validation ELBO selection is an explicit protocol difference from paper accuracy-based description.",
+    "initialization": "Keep Stable initialization in mainline; earlier small-std suggestion deferred.",
+    "scope": "Only explicit Gaussian observation/event/scaling repairs and agreed GenD/video/scoring adaptations; no SVDD or center objective.",
+    "runtime_modified": true
+  },
+  "hyperparameter_selection": {
+    "status": "planned, no search run",
+    "authorization": "explicit async user answer: train real only; validation real/fake for tuning; test sealed",
+    "c": "compare predeclared candidates by validation detection performance, same data and paired multiple seeds; retrain each candidate",
+    "fixed_beta": "compare predeclared positive precision candidates, beta=1/sigma^2; retrain each candidate",
+    "learned_beta": "allowed as a separate model comparison; positivity, estimation-versus-posterior-inference, prior/constraints and degeneracy handling must be explicitly specified; not claimed author-confirmed",
+    "selection_metric": "predeclare validation mAP on the evaluation unit; no choosing by final test performance or cherry-picking seeds",
+    "training": "fake validation observations never used in svi.step"
+  },
+  "metric_definition_evidence": {
+    "AP": "sum_n (R_n-R_(n-1))*P_n, non-interpolated sklearn average_precision_score",
+    "mAP_current": "unweighted macro average of AP_real and AP_fake; state averaging axis, positive-score directions and per-generator membership",
+    "research_precedent": "GenD src/metrics.py ovr_prc uses one-hot labels and average_precision_score(..., average=macro)",
+    "other_conventions": "CNNDetection/UniversalFakeDetect calculate binary positive-class AP; averaging domains must be declared",
+    "Leyva_exact_definition": "not established by generic standard or other researchers code; do not claim confirmed",
+    "sources": [
+      "https://scikit-learn.org/stable/modules/generated/sklearn.metrics.average_precision_score.html",
+      "https://github.com/yermandy/GenD/blob/main/src/metrics.py",
+      "https://github.com/PeterWang512/CNNDetection/blob/master/validate.py"
+    ]
+  },
+  "current_execution_design": "docs/FRAME_VOTING_BASELINE_PLAN_2026-12-14.md",
+  "first_round_recommendations": {
+    "status": "recommended_not_all_user_locked",
+    "alpha": 1,
+    "c": 1,
+    "beta_debug": 1,
+    "beta_candidates": "pending; 1,10,100,1000 are proposed only",
+    "elbo_particles": 1,
+    "seeds": "3 proposed; identities pending",
+    "primary_S": "100 proposed; scan1,10,100,1000",
+    "learnable_beta": "optional later contrast",
+    "window": "center of longest eligible contiguous face track, one window proposed; track rule pending"
+  },
+  "fair_comparisons": {
+    "controlled_scoring": "same checkpoint/configuration/draws; beta1 can serve initial common anchor",
+    "optimized_pipelines": "separate validation tuning allowed with equal budget; not a same-checkpoint ablation",
+    "warning": "selecting shared beta by B1 metric can favor B1; disclose and retain baseline sensitivity/own-tuning comparison"
+  },
+  "open_items": [
+    "concrete HDTF/TalkingHead/DeepSpeak train-validation identities and sources; DeepSpeak/DFD final evaluation manifests and eligibility",
+    "validation/test generator overlap and claim",
+    "beta candidate list",
+    "candidate-selection score and evaluation unit",
+    "primary S and specific paired seeds",
+    "track/window location/count and multi-face policy"
+  ],
+  "dataset_preparation_plan": {
+    "status": "roles assigned for preparation; actual manifests/identity subsets/continuous-frame eligibility pending; no new preprocessing/training",
+    "legacy_real_pool": "HDTF + TalkingHead real data retained, previous source splits audited; old10s eligibility does not establish new consecutive32 eligibility",
+    "DeepSpeak_v2": {
+      "train_validation": "Split the224 official-train identities into mutually exclusive roles; training uses only real, validation can use real and fake",
+      "official_train_real_pool": 7513,
+      "official_train_fake_pool": 5793,
+      "validation_fake_rule": "Both source/target identities and recording references must remain in validation role; exclude cross-role pairs; actual eligible count pending",
+      "final_test": {
+        "official_test_identities": 56,
+        "real_inventory": 1863,
+        "fake_inventory": 1416
+      },
+      "unannotated_exclude": 27,
+      "exposure": "GenD development exposure disclosed; not automatically wholly unseen pipeline data",
+      "confounds": "codec/quality and gesture differences require analysis"
+    },
+    "DFD": {
+      "role": "external final real/fake evaluation only, no downstream fitting/tuning",
+      "local_real_inventory": 363,
+      "local_fake_inventory": 3068,
+      "checks": "decode, provenance/duplicates, tracking, consecutive32 and coverage; inventory counts are not scored counts"
+    },
+    "legacy_tests": "Preserve DFDC heldout and PolyGlotFake plus earlier CelebDF test commitments; already inspected DFDC development subset stays exposed",
+    "data_ablation": "same fitting pool for all compared scores/models; compare existing real pool versus addition of DeepSpeak to separate data gains from method gains"
+  },
+  "implementation_status_document": "docs/IMPLEMENTATION_STATUS_2026-12-15.md"
+}

@@ -1,0 +1,2918 @@
+历史快照：2026-12-08 源码，仅供追溯；不是当前实现。2026-12-15 修正后的运行代码见 leyva_bnn/、configs/、tests/ 及 docs/IMPLEMENTATION_STATUS_2026-12-15.md。
+
+当前实验完整源码，按运行和阅读顺序排列
+日期：2026-12-08
+
+这是用于查看的源码快照，不是运行入口；修改代码请编辑各节列出的原文件。
+包含全部项目一方Python源码、五份配置、协议、依赖、测试，以及实际调用的GenD PE编码器源码。
+第三方GenD完整目录和timm依赖不在此重复展开；GenD PE适配器使用本项目third_party中的基类。
+当前只有train/validation/test；验证评分后人工阈值；原论文mAP均值定义未确认。
+阅读流程：配置 → 数据 → 固定GenD逐帧特征 → 32帧片段 → TCN → BNN → ELBO训练 → 后验评分 → 验证集人工阈值 → 测试mAP与报告。
+workflows.py包含extract/train/predict/set_threshold；video_workflows.py处理视频分支。
+以下均为完整文件，不省略函数或更改实现；文本换行统一为LF。
+
+目录：
+01 运行入口: run.py, leyva_bnn/cli.py
+02 主线配置、对照配置与三角色协议: configs/gend_tcn.json, configs/gend_cnn1d.json, configs/gend_temporal_mean.json, configs/gend_finetuned.json, configs/paper_cnn_reference.json, protocols/current_experiment.json, leyva_bnn/config.py
+03 数据清单、角色与来源隔离: scripts/prepare_previous_manifest.py, leyva_bnn/data.py
+04 GenD图像编码器、微调权重加载与可选图像后处理: third_party/GenD/src/encoders/perception_encoder.py, leyva_bnn/gend.py, leyva_bnn/postprocess.py
+05 时间排序与32帧片段读取: leyva_bnn/temporal.py, leyva_bnn/video_data.py
+06 TCN、普通1D CNN与平均对照: leyva_bnn/temporal_encoder.py
+07 贝叶斯头、先验、guide与Gaussian观测: leyva_bnn/models.py
+08 ELBO、SGD、参数更新与后验采样: leyva_bnn/engine.py
+09 逐帧特征提取、训练与评分调度、人工阈值: leyva_bnn/workflows.py
+10 视频级训练与片段到视频的分数汇总: leyva_bnn/video_workflows.py
+11 完整GenD到TCN到BNN的像素输入推理: leyva_bnn/pipeline.py
+12 mAP计算和分生成器结果表: leyva_bnn/metrics.py
+13 分布图、HTML报告及后处理比较图: leyva_bnn/reporting.py
+14 依赖和包初始化: requirements.txt, requirements-gend.txt, leyva_bnn/__init__.py
+15 验证脚本与测试源码: scripts/verify_project.py, scripts/audit_sources.py, tests/test_rebuild.py, tests/test_video.py, tests/test_reporting.py
+
+====================================================================================================
+
+01 运行入口
+原文件：E:\PhD\预训练分类头+贝叶斯网络\GenD_anomaly_detector+BNN\run.py
+SHA256：c42e7c272cec953801e8e4727189fa0b242e29aebbcef09b711202cd4ed4cb9a
+----------------------------------------------------------------------------------------------------
+from leyva_bnn.cli import main
+
+if __name__ == "__main__":
+    main()
+----------------------------------------------------------------------------------------------------
+文件结束：run.py
+====================================================================================================
+
+01 运行入口
+原文件：E:\PhD\预训练分类头+贝叶斯网络\GenD_anomaly_detector+BNN\leyva_bnn\cli.py
+SHA256：d6c3c11dbebff3e160bfb56828a0c37e171585b8cd40774d81b4f8962c2c2e9f
+----------------------------------------------------------------------------------------------------
+import argparse
+import json
+
+from .config import Config
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="Fine-tuned GenD + Leyva-style Bayesian scalar head")
+    commands = parser.add_subparsers(dest="command", required=True)
+    describe = commands.add_parser("describe", help="Print complete configuration and reconstruction limits")
+    describe.add_argument("--config", required=True)
+    extract = commands.add_parser("extract", help="Extract raw frame features from the previously fine-tuned GenD")
+    extract.add_argument("--manifest", required=True)
+    extract.add_argument("--checkpoint", required=True)
+    extract.add_argument("--expected-sha256")
+    extract.add_argument("--image-root")
+    extract.add_argument("--out", required=True)
+    extract.add_argument("--device", default="cpu")
+    extract.add_argument("--batch-size", type=int, default=32)
+    extract.add_argument("--normalization", choices=("none", "l2"), default="none")
+    extract.add_argument("--split", choices=("train", "validation", "test"))
+    extract.add_argument("--degradation", choices=("none", "blur", "jpeg", "resize"), default="none")
+    extract.add_argument("--severity", type=float)
+    training = commands.add_parser("train", help="Genuine-only Pyro TraceGraph_ELBO with SGD")
+    training.add_argument("--config", required=True)
+    training.add_argument("--manifest", required=True)
+    training.add_argument("--features")
+    training.add_argument("--metadata")
+    training.add_argument("--image-root")
+    training.add_argument("--out", required=True)
+    scoring = commands.add_parser("predict")
+    scoring.add_argument("--checkpoint", required=True)
+    scoring.add_argument("--manifest", required=True)
+    scoring.add_argument("--features")
+    scoring.add_argument("--metadata")
+    scoring.add_argument("--image-root")
+    scoring.add_argument("--split", choices=("validation", "test"), default="validation")
+    scoring.add_argument("--device", default="cpu")
+    scoring.add_argument("--out", required=True)
+    threshold = commands.add_parser("set-threshold", help="Record a manually chosen validation threshold")
+    threshold.add_argument("--scores", required=True)
+    threshold.add_argument("--threshold", type=float, required=True)
+    threshold.add_argument("--note", default="")
+    threshold.add_argument("--out", required=True)
+    plotting = commands.add_parser("plot-scores", help="Plot raw scores without selecting a threshold")
+    plotting.add_argument("--scores", required=True)
+    plotting.add_argument("--out", required=True)
+    evaluation = commands.add_parser("evaluate")
+    evaluation.add_argument("--scores", required=True)
+    evaluation.add_argument("--decision")
+    evaluation.add_argument("--out", required=True)
+    evaluation.add_argument("--method-label", default="model")
+    evaluation.add_argument("--train-fraction", type=float)
+    evaluation.add_argument("--diagnostics", action="store_true", help="Optional AUROC/accuracy; excluded from the paper main table")
+    comparison = commands.add_parser("compare-results", help="Collect measured mAP tables and postprocessing curves")
+    comparison.add_argument("--results", nargs="+", required=True)
+    comparison.add_argument("--out", required=True)
+    args = vars(parser.parse_args(argv))
+    command = args.pop("command")
+    if command == "describe":
+        config = Config.load(args["config"])
+        print(json.dumps({"configuration": config.to_dict(), "optimizer": "SGD + ExponentialLR",
+                          "loss": "TraceGraph_ELBO, explicit Gaussian observation",
+                          "temporal_model": config.temporal_model,
+                          "score_unit": "frame" if config.temporal_model == "none" else "clip/video",
+                          "dataset_roles": ["train", "validation", "test"],
+                          "threshold": "manual validation inspection; scoring can run first",
+                          "report_primary_metric": "mAP with explicit macro-AP convention",
+                          "status": "reconstruction with declared assumptions, not confirmed full replication"},
+                         ensure_ascii=False, indent=2))
+        return
+    from . import workflows
+    if command == "train":
+        args["config"] = Config.load(args["config"])
+    if command == "set-threshold":
+        args["scores_path"] = args.pop("scores")
+        args["output"] = args.pop("out")
+        command = "set_threshold"
+    if command == "evaluate":
+        from .metrics import evaluate
+        result = evaluate(**args)
+    elif command in ("plot-scores", "compare-results"):
+        from . import reporting
+        result = getattr(reporting, command.replace("-", "_"))(**args)
+    else:
+        result = getattr(workflows, command)(**args)
+    if command != "predict":
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+----------------------------------------------------------------------------------------------------
+文件结束：leyva_bnn/cli.py
+====================================================================================================
+
+02 主线配置、对照配置与三角色协议
+原文件：E:\PhD\预训练分类头+贝叶斯网络\GenD_anomaly_detector+BNN\configs\gend_tcn.json
+SHA256：a1a6806c461b53fb4d12f01b394082fe065efd137b98d8d9472d7a2a9b88cf5a
+----------------------------------------------------------------------------------------------------
+{
+  "architecture": "gend_features",
+  "layout": "author_stable",
+  "input_dim": 1024,
+  "hidden_dim": 512,
+  "output_dim": 1,
+  "dropout": 0.2,
+  "prior_mean": 0.0,
+  "prior_precision": 1.0,
+  "observation_precision": 1.0,
+  "target_mode": "constant",
+  "target_value": 1.0,
+  "assumption_note": "重建假设，尚未经作者确认：全部真实样本 y_n=1；先验精度和观测精度均为1；每epoch执行gamma=0.1衰减；均值输出为真实分数。主线使用已微调GenD、当前阶段冻结；按作者stable的Dropout位置，不加额外激活。验证ELBO选模为防止使用假数据或最终测试的显式协议改动。 Temporal extension: fixed 32-frame clips; SGD batch is 16 clips; target y=1 is still unconfirmed. CNN and TCN share attention readout; video score is fixed minimum across clips. Not the original paper architecture. Stability adaptation: Pyro clips each parameter-tensor gradient norm to 1.0 in all three temporal variants; this is not author-confirmed.",
+  "score_kind": "mean_output",
+  "learning_rate": 0.001,
+  "lr_gamma": 0.1,
+  "lr_step_epochs": 1,
+  "epochs": 50,
+  "batch_size": 16,
+  "elbo_particles": 1,
+  "prediction_draws": 50,
+  "seed": 42,
+  "device": "cpu",
+  "loss_scaling": "author_batch",
+  "feature_normalization": "none",
+  "feature_unit": "frame",
+  "temporal_reduction": "none",
+  "selection": "validation_elbo",
+  "min_delta": 0.0,
+  "patience": null,
+  "temporal_model": "tcn",
+  "sequence_length": 32,
+  "temporal_channels": 128,
+  "temporal_blocks": 3,
+  "temporal_kernel_size": 3,
+  "temporal_dropout": 0.1,
+  "gradient_clip_norm_per_tensor": 1.0
+}
+----------------------------------------------------------------------------------------------------
+文件结束：configs/gend_tcn.json
+====================================================================================================
+
+02 主线配置、对照配置与三角色协议
+原文件：E:\PhD\预训练分类头+贝叶斯网络\GenD_anomaly_detector+BNN\configs\gend_cnn1d.json
+SHA256：90fdaf443914bd1574d658299d3c67d9248b1fcc373a6fe651d47bc316f3102d
+----------------------------------------------------------------------------------------------------
+{
+  "architecture": "gend_features",
+  "layout": "author_stable",
+  "input_dim": 1024,
+  "hidden_dim": 512,
+  "output_dim": 1,
+  "dropout": 0.2,
+  "prior_mean": 0.0,
+  "prior_precision": 1.0,
+  "observation_precision": 1.0,
+  "target_mode": "constant",
+  "target_value": 1.0,
+  "assumption_note": "重建假设，尚未经作者确认：全部真实样本 y_n=1；先验精度和观测精度均为1；每epoch执行gamma=0.1衰减；均值输出为真实分数。主线使用已微调GenD、当前阶段冻结；按作者stable的Dropout位置，不加额外激活。验证ELBO选模为防止使用假数据或最终测试的显式协议改动。 Temporal extension: fixed 32-frame clips; SGD batch is 16 clips; target y=1 is still unconfirmed. CNN and TCN share attention readout; video score is fixed minimum across clips. Not the original paper architecture. Stability adaptation: Pyro clips each parameter-tensor gradient norm to 1.0 in all three temporal variants; this is not author-confirmed.",
+  "score_kind": "mean_output",
+  "learning_rate": 0.001,
+  "lr_gamma": 0.1,
+  "lr_step_epochs": 1,
+  "epochs": 50,
+  "batch_size": 16,
+  "elbo_particles": 1,
+  "prediction_draws": 50,
+  "seed": 42,
+  "device": "cpu",
+  "loss_scaling": "author_batch",
+  "feature_normalization": "none",
+  "feature_unit": "frame",
+  "temporal_reduction": "none",
+  "selection": "validation_elbo",
+  "min_delta": 0.0,
+  "patience": null,
+  "temporal_model": "cnn1d",
+  "sequence_length": 32,
+  "temporal_channels": 128,
+  "temporal_blocks": 3,
+  "temporal_kernel_size": 3,
+  "temporal_dropout": 0.1,
+  "gradient_clip_norm_per_tensor": 1.0
+}
+----------------------------------------------------------------------------------------------------
+文件结束：configs/gend_cnn1d.json
+====================================================================================================
+
+02 主线配置、对照配置与三角色协议
+原文件：E:\PhD\预训练分类头+贝叶斯网络\GenD_anomaly_detector+BNN\configs\gend_temporal_mean.json
+SHA256：564a7ae94b75e1aee036c300de1e84ed2c5d8c6ad42ab6e309be3c01bf6f16b3
+----------------------------------------------------------------------------------------------------
+{
+  "architecture": "gend_features",
+  "layout": "author_stable",
+  "input_dim": 1024,
+  "hidden_dim": 512,
+  "output_dim": 1,
+  "dropout": 0.2,
+  "prior_mean": 0.0,
+  "prior_precision": 1.0,
+  "observation_precision": 1.0,
+  "target_mode": "constant",
+  "target_value": 1.0,
+  "assumption_note": "重建假设，尚未经作者确认：全部真实样本 y_n=1；先验精度和观测精度均为1；每epoch执行gamma=0.1衰减；均值输出为真实分数。主线使用已微调GenD、当前阶段冻结；按作者stable的Dropout位置，不加额外激活。验证ELBO选模为防止使用假数据或最终测试的显式协议改动。 Temporal extension: fixed 32-frame clips; SGD batch is 16 clips; target y=1 is still unconfirmed. CNN and TCN share attention readout; video score is fixed minimum across clips. Not the original paper architecture. Stability adaptation: Pyro clips each parameter-tensor gradient norm to 1.0 in all three temporal variants; this is not author-confirmed.",
+  "score_kind": "mean_output",
+  "learning_rate": 0.001,
+  "lr_gamma": 0.1,
+  "lr_step_epochs": 1,
+  "epochs": 50,
+  "batch_size": 16,
+  "elbo_particles": 1,
+  "prediction_draws": 50,
+  "seed": 42,
+  "device": "cpu",
+  "loss_scaling": "author_batch",
+  "feature_normalization": "none",
+  "feature_unit": "frame",
+  "temporal_reduction": "none",
+  "selection": "validation_elbo",
+  "min_delta": 0.0,
+  "patience": null,
+  "temporal_model": "mean",
+  "sequence_length": 32,
+  "temporal_channels": 128,
+  "temporal_blocks": 3,
+  "temporal_kernel_size": 3,
+  "temporal_dropout": 0.1,
+  "gradient_clip_norm_per_tensor": 1.0
+}
+----------------------------------------------------------------------------------------------------
+文件结束：configs/gend_temporal_mean.json
+====================================================================================================
+
+02 主线配置、对照配置与三角色协议
+原文件：E:\PhD\预训练分类头+贝叶斯网络\GenD_anomaly_detector+BNN\configs\gend_finetuned.json
+SHA256：d67bcfd83c44d9c25e1beccc16b308399a431c7be5254002654896459b3a5201
+----------------------------------------------------------------------------------------------------
+{
+  "architecture": "gend_features",
+  "layout": "author_stable",
+  "input_dim": 1024,
+  "hidden_dim": 512,
+  "output_dim": 1,
+  "dropout": 0.2,
+  "prior_mean": 0.0,
+  "prior_precision": 1.0,
+  "observation_precision": 1.0,
+  "target_mode": "constant",
+  "target_value": 1.0,
+  "assumption_note": "重建假设，尚未经作者确认：全部真实样本 y_n=1；先验精度和观测精度均为1；每epoch执行gamma=0.1衰减；均值输出为真实分数。主线使用已微调GenD、当前阶段冻结；按作者stable的Dropout位置，不加额外激活。验证ELBO选模为防止使用假数据或最终测试的显式协议改动。",
+  "score_kind": "mean_output",
+  "learning_rate": 0.001,
+  "lr_gamma": 0.1,
+  "lr_step_epochs": 1,
+  "epochs": 50,
+  "batch_size": 512,
+  "elbo_particles": 1,
+  "prediction_draws": 50,
+  "seed": 42,
+  "device": "cpu",
+  "loss_scaling": "author_batch",
+  "feature_normalization": "none",
+  "feature_unit": "frame",
+  "temporal_reduction": "none",
+  "selection": "validation_elbo",
+  "min_delta": 0.0,
+  "patience": null
+}
+----------------------------------------------------------------------------------------------------
+文件结束：configs/gend_finetuned.json
+====================================================================================================
+
+02 主线配置、对照配置与三角色协议
+原文件：E:\PhD\预训练分类头+贝叶斯网络\GenD_anomaly_detector+BNN\configs\paper_cnn_reference.json
+SHA256：37083e4dbe95c526474670e31c1444c82e1becae878274b03a691559a156aa89
+----------------------------------------------------------------------------------------------------
+{
+  "architecture": "paper_cnn",
+  "layout": "paper_table1",
+  "input_dim": 15488,
+  "hidden_dim": 512,
+  "output_dim": 1,
+  "dropout": 0.2,
+  "prior_mean": 0.0,
+  "prior_precision": 1.0,
+  "observation_precision": 1.0,
+  "target_mode": "constant",
+  "target_value": 1.0,
+  "assumption_note": "论文表1原始CNN对照。真实目标y=1、alpha=beta=1、每epoch衰减、MC50次均为重建选择。表1采用pool后Sigmoid、FC1后Dropout；作者stable顺序不同，可明确切换layout。不是作者已确认的完整复现；不使用测试集早停或假样本更新。",
+  "score_kind": "mean_output",
+  "learning_rate": 0.001,
+  "lr_gamma": 0.1,
+  "lr_step_epochs": 1,
+  "epochs": 50,
+  "batch_size": 512,
+  "elbo_particles": 1,
+  "prediction_draws": 50,
+  "seed": 42,
+  "device": "cpu",
+  "loss_scaling": "author_batch",
+  "feature_normalization": "none",
+  "feature_unit": "frame",
+  "temporal_reduction": "none",
+  "selection": "validation_elbo",
+  "min_delta": 0.0,
+  "patience": null
+}
+----------------------------------------------------------------------------------------------------
+文件结束：configs/paper_cnn_reference.json
+====================================================================================================
+
+02 主线配置、对照配置与三角色协议
+原文件：E:\PhD\预训练分类头+贝叶斯网络\GenD_anomaly_detector+BNN\protocols\current_experiment.json
+SHA256：c83e9331fc1bacc4c8ef0e5ab8a837cf1506752d892b75d4b7cf0110a42ef4ab
+----------------------------------------------------------------------------------------------------
+{
+  "protocol": "train_validation_test_manual_threshold_v1",
+  "status": "code_implemented_real_dataset_manifest_not_generated",
+  "roles": {
+    "train": "real only; fit temporal encoder and Bayesian head",
+    "validation": "real/fake scoring and manual threshold; real subset alone computes validation ELBO",
+    "test": "score/report with fixed model and manual validation threshold; no fitting or threshold selection"
+  },
+  "separation": "group people and original-source families before frame/window extraction; supplied video/source IDs are checked",
+  "encoder": "previous CelebDF fine-tuned ln_b128_s42; frozen in this stage",
+  "models": ["GenD-TCN-BNN", "GenD-temporal-mean-BNN", "GenD-CNN1d-BNN"],
+  "threshold": "manual after inspecting validation scores; no quantile or target FPR",
+  "primary_metric": "mAP",
+  "mAP_definition": "macro mean of continuous-score AP_real and AP_fake; author definition unconfirmed",
+  "paper_result_items": ["per-generator mAp tables", "score distributions", "optional measured training fractions", "blur/JPEG/resize mAp curves"],
+  "posterior_score": "MC mean of raw scalar network output; not P(real)",
+  "video_aggregation": "minimum complete-clip genuine_score",
+  "selection": "real validation ELBO minimum; not the paper's underspecified accuracy/test-based selection",
+  "remaining_reconstruction_assumptions": ["Gaussian target y=1", "unit prior and observation precision", "scheduler step frequency", "per-tensor gradient clipping"],
+  "real_training_started": false,
+  "legacy_results_modified": false
+}
+----------------------------------------------------------------------------------------------------
+文件结束：protocols/current_experiment.json
+====================================================================================================
+
+02 主线配置、对照配置与三角色协议
+原文件：E:\PhD\预训练分类头+贝叶斯网络\GenD_anomaly_detector+BNN\leyva_bnn\config.py
+SHA256：e39abf87af23653df9b092bf27d43f36b2b132ef2ff82deea9bf6a2b072b3389
+----------------------------------------------------------------------------------------------------
+"""Explicit assumptions: a missing observation target is never guessed."""
+import json
+import math
+from dataclasses import asdict, dataclass
+from pathlib import Path
+
+
+@dataclass
+class Config:
+    architecture: str = "gend_features"
+    layout: str = "author_stable"
+    input_dim: int = 1024
+    hidden_dim: int = 512
+    output_dim: int = 1
+    dropout: float = 0.2
+    prior_mean: float = 0.0
+    prior_precision: float = 1.0
+    observation_precision: float = 1.0
+    target_mode: str = "constant"
+    target_value: object = None
+    assumption_note: str = ""
+    score_kind: str = "mean_output"
+    learning_rate: float = 1e-3
+    lr_gamma: float = 0.1
+    lr_step_epochs: int = 1
+    epochs: int = 50
+    batch_size: int = 512
+    elbo_particles: int = 1
+    prediction_draws: int = 50
+    seed: int = 42
+    device: str = "cpu"
+    loss_scaling: str = "author_batch"
+    feature_normalization: str = "none"
+    feature_unit: str = "frame"
+    temporal_reduction: str = "none"
+    selection: str = "validation_elbo"
+    min_delta: float = 0.0
+    patience: object = None
+    temporal_model: str = "none"
+    sequence_length: int = 32
+    temporal_channels: int = 128
+    temporal_blocks: int = 3
+    temporal_kernel_size: int = 3
+    temporal_dropout: float = 0.1
+    gradient_clip_norm_per_tensor: object = None
+
+    def validate(self, training=False):
+        if self.architecture not in ("gend_features", "paper_cnn"):
+            raise ValueError("architecture must be gend_features or paper_cnn")
+        if self.layout not in ("author_stable", "paper_table1"):
+            raise ValueError("layout must explicitly select author_stable or paper_table1")
+        expected = 15488 if self.architecture == "paper_cnn" else 1024
+        if self.input_dim != expected or self.hidden_dim != 512 or self.output_dim != 1:
+            raise ValueError("Required head is {} -> 512 -> 1, with biases".format(expected))
+        if self.dropout != 0.2:
+            raise ValueError("The source-code reconstruction uses dropout=0.2")
+        for name in ("prior_precision", "observation_precision", "learning_rate"):
+            if not math.isfinite(getattr(self, name)) or getattr(self, name) <= 0:
+                raise ValueError(name + " must be finite and positive")
+        if not math.isfinite(self.prior_mean):
+            raise ValueError("prior_mean must be finite")
+        for name in ("batch_size", "epochs", "elbo_particles", "prediction_draws", "lr_step_epochs"):
+            value = getattr(self, name)
+            if type(value) is not int or value < 1:
+                raise ValueError(name + " must be a positive integer")
+        if self.prediction_draws < 2 or not 0 < self.lr_gamma <= 1:
+            raise ValueError("Need >=2 prediction draws and 0<lr_gamma<=1")
+        if self.target_mode not in ("constant", "manifest"):
+            raise ValueError("target_mode must be constant or manifest")
+        if self.target_value is not None and not math.isfinite(float(self.target_value)):
+            raise ValueError("target_value must be finite")
+        if training and self.target_mode == "constant" and self.target_value is None:
+            raise ValueError("Set target_value explicitly: the paper does not specify y_n")
+        if training and not self.assumption_note.strip():
+            raise ValueError("Record target/prior/scheduler assumptions in assumption_note")
+        if self.loss_scaling not in ("author_batch", "dataset_plate"):
+            raise ValueError("Choose author_batch or dataset_plate explicitly")
+        if (self.feature_normalization not in ("none", "l2") or self.feature_unit != "frame"
+                or self.temporal_reduction != "none"):
+            raise ValueError("Invalid feature contract")
+        if self.selection != "validation_elbo":
+            raise ValueError("Only genuine held-out validation ELBO selects checkpoints")
+        if self.score_kind not in ("mean_output", "predictive_log_density"):
+            raise ValueError("Unknown score_kind")
+        if self.patience is not None and (type(self.patience) is not int or self.patience < 1):
+            raise ValueError("patience must be null or a positive integer")
+        if self.min_delta < 0 or not math.isfinite(self.min_delta):
+            raise ValueError("min_delta must be finite and nonnegative")
+        if self.temporal_model not in ("none", "mean", "cnn1d", "tcn"):
+            raise ValueError("temporal_model must be none, mean, cnn1d or tcn")
+        if self.temporal_model != "none" and self.architecture != "gend_features":
+            raise ValueError("Temporal experiments consume ordered GenD frame features")
+        for name in ("sequence_length", "temporal_channels", "temporal_blocks", "temporal_kernel_size"):
+            if type(getattr(self, name)) is not int or getattr(self, name) < 1:
+                raise ValueError(name + " must be a positive integer")
+        if self.sequence_length < 2 or self.temporal_kernel_size < 3 or self.temporal_kernel_size % 2 != 1:
+            raise ValueError("Need >=2 frames and an odd temporal kernel >=3")
+        if not math.isfinite(self.temporal_dropout) or not 0 <= self.temporal_dropout < 1:
+            raise ValueError("temporal_dropout must be in [0,1)")
+        if self.gradient_clip_norm_per_tensor is not None:
+            if not math.isfinite(float(self.gradient_clip_norm_per_tensor)) or self.gradient_clip_norm_per_tensor <= 0:
+                raise ValueError("gradient_clip_norm_per_tensor must be null or finite and positive")
+        return self
+
+    def to_dict(self):
+        return asdict(self)
+
+    @classmethod
+    def load(cls, path):
+        return cls(**json.loads(Path(path).read_text(encoding="utf-8-sig"))).validate()
+----------------------------------------------------------------------------------------------------
+文件结束：leyva_bnn/config.py
+====================================================================================================
+
+03 数据清单、角色与来源隔离
+原文件：E:\PhD\预训练分类头+贝叶斯网络\GenD_anomaly_detector+BNN\scripts\prepare_previous_manifest.py
+SHA256：6214e5729aa2aa6397463dfa6183d3f5aa2396bb00bce67d31408cf21411edef
+----------------------------------------------------------------------------------------------------
+"""Use old fixed split assignments and face paths, not old SVDD scores/features.
+
+Input: training_units.csv and the corresponding frame_paths.txt from the existing
+candidate cache. Unit video_key must occur as an exact directory suffix. No
+per-score filtering, new frame sampling, final-test discovery or data copying.
+"""
+import argparse
+import csv
+import sys
+from pathlib import Path, PurePosixPath
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from leyva_bnn.data import read_manifest, sha256
+from leyva_bnn.workflows import new_directory, write_json, write_rows
+
+
+def prepare(units_path, frame_paths, out):
+    with Path(units_path).open(encoding="utf-8-sig", newline="") as stream:
+        units = list(csv.DictReader(stream))
+    # Explicit migration to the user's three-role protocol. Old exploratory data
+    # stay validation; they are never relabelled as fresh final test observations.
+    roles = {"gradient_fit": "train", "early_stop": "validation", "calibration": "validation",
+             "dev": "validation", "test": "test"}
+    indexed = {}
+    for row in units:
+        if row["head_role"] not in roles or row["video_key"] in indexed:
+            raise ValueError("Unsupported legacy role or duplicate video key")
+        indexed[row["video_key"]] = row
+    rows = []
+    counts = dict.fromkeys(indexed, 0)
+    for raw in Path(frame_paths).read_text(encoding="utf-8-sig").splitlines():
+        if not raw.strip():
+            continue
+        posix = PurePosixPath(raw.strip().replace("\\", "/"))
+        matched = [k for k in indexed if posix.parent.as_posix().endswith("/"+k)
+                   or posix.parent.as_posix() == k]
+        if not matched:
+            continue  # Candidate cache also contains unused units; membership is pre-fixed.
+        if len(matched) != 1:
+            raise ValueError("Ambiguous frame-to-unit mapping")
+        key = matched[0]
+        unit = indexed[key]
+        counts[key] += 1
+        record = {"sample_id": key+"/"+posix.name, "path": raw.strip(), "video_id": key,
+                     "source_id": unit["source_clip"], "split": roles[unit["head_role"]],
+                     "label": "real" if int(unit["label"]) == 0 else "fake",
+                     "dataset": unit.get("dataset") or key.split("/")[0]}
+        for field in ("method", "engine", "manipulation"):
+            if unit.get(field):
+                record[field] = unit[field]
+        rows.append(record)
+    if any(v == 0 for v in counts.values()):
+        raise ValueError("Some selected units have no matching face paths; inspect cache/key provenance")
+    out = new_directory(out)
+    write_rows(out/"manifest.csv", rows)
+    read_manifest(out/"manifest.csv")
+    write_json(out/"preparation.json", {"units_sha256": sha256(units_path),
+                                       "frame_paths_sha256": sha256(frame_paths),
+                                       "frames": len(rows), "selected_units": len(units),
+                                       "existing_roles_reused": False, "legacy_role_mapping": roles,
+                                       "protocol": "train_validation_test_manual_threshold_v1", "old_scores_read": False,
+                                       "label_mapping": "old real=0/fake=1 -> new literal real/fake"})
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--units", type=Path, required=True)
+    parser.add_argument("--frame-paths", type=Path, required=True)
+    parser.add_argument("--out", type=Path, required=True)
+    args = parser.parse_args()
+    prepare(args.units, args.frame_paths, args.out)
+----------------------------------------------------------------------------------------------------
+文件结束：scripts/prepare_previous_manifest.py
+====================================================================================================
+
+03 数据清单、角色与来源隔离
+原文件：E:\PhD\预训练分类头+贝叶斯网络\GenD_anomaly_detector+BNN\leyva_bnn\data.py
+SHA256：2626a34d11deb8a5c1fb24577cec06ff8a0f643afe4da13d75a2afd2c1fb02f0
+----------------------------------------------------------------------------------------------------
+"""Three-role frame manifests; labels never implicitly become regression targets."""
+import csv
+import hashlib
+import json
+import math
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+import torch
+from torch.utils.data import Dataset
+
+
+SPLITS = {"train", "validation", "test"}
+
+
+def sha256(path):
+    value = hashlib.sha256()
+    with Path(path).open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            value.update(chunk)
+    return value.hexdigest()
+
+
+def read_manifest(path):
+    with Path(path).open(encoding="utf-8-sig", newline="") as stream:
+        rows = list(csv.DictReader(stream))
+    required = {"sample_id", "video_id", "source_id", "split", "label"}
+    if not rows or any(not required.issubset(r) for r in rows):
+        raise ValueError("Manifest requires " + ", ".join(sorted(required)))
+    if len({r["sample_id"] for r in rows}) != len(rows):
+        raise ValueError("Duplicate sample_id")
+    source_roles = {}
+    video_roles = {}
+    for r in rows:
+        if any(not r[k].strip() for k in required) or r["split"] not in SPLITS or r["label"] not in ("real", "fake"):
+            raise ValueError("Invalid manifest row: " + r["sample_id"])
+        if r["split"] == "train" and r["label"] != "real":
+            raise ValueError("Only real observations may enter training")
+        for registry, key in ((source_roles, r["source_id"]), (video_roles, r["video_id"])):
+            registry.setdefault(key, set()).add(r["split"])
+    if any(len(v) != 1 for v in source_roles.values()) or any(len(v) != 1 for v in video_roles.values()):
+        raise ValueError("A source/video crosses dataset roles")
+    return rows
+
+
+def image_transform(image):
+    """Author stable Resize(256), CenterCrop(224), ToTensor, ImageNet RGB normalization."""
+    image = image.convert("RGB")
+    w, h = image.size
+    size = (256, int(256 * h / w)) if w <= h else (int(256 * w / h), 256)
+    image = image.resize(size, Image.BILINEAR)
+    left, top = int(round((size[0] - 224) / 2)), int(round((size[1] - 224) / 2))
+    image = image.crop((left, top, left + 224, top + 224))
+    x = torch.from_numpy(np.asarray(image, dtype=np.float32).copy()).permute(2, 0, 1) / 255
+    return (x - x.new_tensor([.485, .456, .406])[:, None, None]) / x.new_tensor([.229, .224, .225])[:, None, None]
+
+
+class Observations(Dataset):
+    def __init__(self, rows, config, features=None, image_root=None):
+        self.rows, self.config = rows, config
+        self.features, self.image_root = features, Path(image_root or ".")
+        if not rows:
+            raise ValueError("The requested split is empty")
+
+    def __len__(self):
+        return len(self.rows)
+
+    def __getitem__(self, index):
+        row = self.rows[index]
+        if self.features is None:
+            path = Path(row["path"])
+            path = path if path.is_absolute() else self.image_root / path
+            with Image.open(str(path)) as image:
+                x = image_transform(image)
+        else:
+            k = int(row["feature_index"])
+            if not 0 <= k < len(self.features):
+                raise ValueError("Feature index out of bounds")
+            x = torch.from_numpy(np.asarray(self.features[k], dtype=np.float32).copy())
+            if x.shape != (self.config.input_dim,) or not torch.isfinite(x).all():
+                raise ValueError("Invalid per-frame feature vector")
+        if self.config.target_mode == "constant":
+            value = self.config.target_value
+        else:
+            value = row.get("target")
+        if value is None or value == "" or not math.isfinite(float(value)):
+            raise ValueError("An explicit finite y_n is required; labels are not regression targets")
+        return x, torch.tensor(float(value), dtype=torch.float32), index
+
+
+def feature_contract(array_path, metadata_path, manifest_path, config):
+    metadata = json.loads(Path(metadata_path).read_text(encoding="utf-8-sig"))
+    expected = {"feature_unit": config.feature_unit, "normalization": config.feature_normalization,
+                "temporal_reduction": "none",
+                "dimension": config.input_dim, "manifest_sha256": sha256(manifest_path),
+                "features_sha256": sha256(array_path)}
+    if any(metadata.get(k) != v for k, v in expected.items()):
+        raise ValueError("Feature contract/hash mismatch; old SVDD caches are not silently reused")
+    if metadata.get("encoder_kind") != "finetuned_gend" or not metadata.get("checkpoint_sha256"):
+        raise ValueError("Mainline requires provenance from the previously fine-tuned GenD")
+    features = np.load(str(array_path), mmap_mode="r", allow_pickle=False)
+    if features.ndim != 2 or features.shape[1] != config.input_dim or features.dtype != np.float32:
+        raise ValueError("Expected float32 Nx1024 features")
+    return features, metadata
+----------------------------------------------------------------------------------------------------
+文件结束：leyva_bnn/data.py
+====================================================================================================
+
+04 GenD图像编码器、微调权重加载与可选图像后处理
+原文件：E:\PhD\预训练分类头+贝叶斯网络\GenD_anomaly_detector+BNN\third_party\GenD\src\encoders\perception_encoder.py
+SHA256：3bd9041b3f663f6f885a90c70f6414aa9f6e64af5bac0d34143e92a014b96640
+----------------------------------------------------------------------------------------------------
+import timm
+import torch
+import torch.nn as nn
+from PIL import Image
+from timm.models.eva import Eva
+
+
+class PerceptionEncoder(nn.Module):
+    def __init__(
+        self,
+        model_name="vit_pe_core_large_patch14_336",
+        img_size: None | int = None,
+    ):
+        super().__init__()
+
+        if img_size is not None:
+            dynamic_img_size = True
+
+        self.backbone: Eva = timm.create_model(
+            model_name,
+            pretrained=True,
+            dynamic_img_size=dynamic_img_size,
+        )
+
+        # Get model specific transforms (normalization, resize)
+        data_config = timm.data.resolve_model_data_config(self.backbone)
+
+        if img_size is not None:
+            data_config["input_size"] = (3, img_size, img_size)
+
+        self._preprocess = timm.data.create_transform(**data_config, is_training=False)
+
+        # Remove head
+        self.backbone.head = nn.Identity()
+
+        self.features_dim = self.backbone.num_features
+
+    def preprocess(self, image: Image.Image) -> torch.Tensor:
+        return self._preprocess(image)
+
+    def forward(self, inputs: torch.Tensor) -> torch.Tensor:
+        return self.backbone(inputs)
+
+    def get_features_dim(self) -> int:
+        return self.features_dim
+
+
+if __name__ == "__main__":
+    import autorootcwd  # noqa: F401
+
+    from src.config import Backbone
+    from src.encoders._common import inference
+
+    model = PerceptionEncoder(Backbone.PerceptionEncoder_B_p16_224.value, img_size=224)
+    inference(model)
+----------------------------------------------------------------------------------------------------
+文件结束：third_party/GenD/src/encoders/perception_encoder.py
+====================================================================================================
+
+04 GenD图像编码器、微调权重加载与可选图像后处理
+原文件：E:\PhD\预训练分类头+贝叶斯网络\GenD_anomaly_detector+BNN\leyva_bnn\gend.py
+SHA256：fd75b570939f3b57cb40c1496c00f31f4c36eb17fac927cc917b88b24adad555
+----------------------------------------------------------------------------------------------------
+"""Offline loading of the user's fine-tuned PE checkpoint; never downloads official weights."""
+import __future__
+import importlib.util
+from pathlib import Path
+
+import torch
+from torch import nn
+from torch.nn import functional as F
+
+from .data import sha256
+from .engine import load_torch
+
+
+def upstream_encoder_class():
+    """Use the GenD source shipped INSIDE this project, not the old sibling checkout."""
+    source = Path(__file__).resolve().parents[1] / "third_party/GenD/src/encoders/perception_encoder.py"
+    if not source.is_file():
+        raise FileNotFoundError("Bundled GenD source missing: " + str(source))
+    spec = importlib.util.spec_from_file_location("_bundled_gend_perception_encoder", str(source))
+    module = importlib.util.module_from_spec(spec)
+    # Postpone type annotations so core tests can also run on the older local Python.
+    exec(compile(source.read_text(encoding="utf-8-sig"), str(source), "exec",
+                 flags=__future__.annotations.compiler_flag), module.__dict__)
+    return module.PerceptionEncoder, source
+
+
+def offline_encoder():
+    """Keep upstream forward/preprocess; replace ONLY pretrained=True initialization."""
+    original, source = upstream_encoder_class()
+    import timm
+
+    class OfflinePerceptionEncoder(original):
+        def __init__(self):
+            nn.Module.__init__(self)
+            self.backbone = timm.create_model("vit_pe_core_large_patch14_336", pretrained=False,
+                                              dynamic_img_size=True)
+            settings = timm.data.resolve_model_data_config(self.backbone)
+            settings["input_size"] = (3, 224, 224)
+            self._preprocess = timm.data.create_transform(**settings, is_training=False)
+            self.backbone.head = nn.Identity()
+            self.features_dim = self.backbone.num_features
+
+    return OfflinePerceptionEncoder(), source
+
+
+class FineTunedGenD(nn.Module):
+    def __init__(self, checkpoint, expected_sha256=None):
+        super().__init__()
+        checkpoint = Path(checkpoint)
+        digest = sha256(checkpoint)
+        if expected_sha256 is not None and digest != expected_sha256:
+            raise ValueError("Fine-tuned GenD checkpoint hash mismatch")
+        saved = load_torch(checkpoint)
+        state = saved.get("state_dict", saved)
+        selected = {k[len("feature_extractor.backbone."):]: v for k, v in state.items()
+                    if k.startswith("feature_extractor.backbone.")}
+        if not selected:
+            raise ValueError("Expected the fine-tuned Lightning GenD checkpoint, not a BNN/feature cache")
+        self.encoder, source = offline_encoder()
+        self.backbone.load_state_dict(selected, strict=True)
+        if self.backbone.num_features != 1024:
+            raise ValueError("Expected GenD-PE-L with 1024-dimensional raw features")
+        self.requires_grad_(False)
+        self.eval()
+        self.preprocess = self.encoder.preprocess
+        self.provenance = {"encoder_kind": "finetuned_gend", "checkpoint_sha256": digest,
+                           "backbone": "vit_pe_core_large_patch14_336", "preprocess": repr(self.preprocess),
+                           "extractor_trainable": False, "pretrained_download": False,
+                           "gend_source": "third_party/GenD/src/encoders/perception_encoder.py",
+                           "gend_source_sha256": sha256(source), "temporal_reduction": "none"}
+
+    @property
+    def backbone(self):
+        return self.encoder.backbone
+
+    def train(self, mode=True):
+        # User confirmed: fine-tuned weights, but no further GenD optimization in this stage.
+        return super().train(False)
+
+    def forward(self, x, normalization="none"):
+        if x.ndim != 4:
+            raise ValueError("GenD encodes images Bx3xHxW; use the sequence pipeline for BxTx3xHxW")
+        with torch.no_grad():
+            x = self.encoder(x).float()
+            return F.normalize(x, dim=1) if normalization == "l2" else x
+----------------------------------------------------------------------------------------------------
+文件结束：leyva_bnn/gend.py
+====================================================================================================
+
+04 GenD图像编码器、微调权重加载与可选图像后处理
+原文件：E:\PhD\预训练分类头+贝叶斯网络\GenD_anomaly_detector+BNN\leyva_bnn\postprocess.py
+SHA256：5ef138e26966ddd8df2f06d0efa7013f0d1591db3f8132497e510c185b796192
+----------------------------------------------------------------------------------------------------
+"""Paper Fig.4 families applied to test RGB crops before GenD preprocessing."""
+import io
+import math
+from PIL import Image, ImageFilter
+
+
+def validate_degradation(kind, severity):
+    if kind not in ("none", "blur", "jpeg", "resize"):
+        raise ValueError("Unknown test degradation")
+    if kind == "none":
+        if severity is not None:
+            raise ValueError("No severity is used for clean images")
+        return
+    if severity is None or not math.isfinite(float(severity)):
+        raise ValueError("A finite degradation severity is required")
+    if kind == "blur" and severity <= 0:
+        raise ValueError("Blur severity is a positive Gaussian radius in pixels")
+    if kind == "jpeg" and (not 1 <= severity <= 100 or int(severity) != severity):
+        raise ValueError("JPEG quality must be an integer in [1,100]")
+    if kind == "resize" and not 0 < severity <= 1:
+        raise ValueError("Resize factor must be in (0,1]")
+
+
+def degrade_image(image, kind="none", severity=None):
+    validate_degradation(kind, severity)
+    if kind == "none":
+        return image
+    if kind == "blur":
+        return image.filter(ImageFilter.GaussianBlur(radius=float(severity)))
+    if kind == "resize":
+        size = tuple(max(1, int(round(v * severity))) for v in image.size)
+        return image.resize(size, Image.BILINEAR)
+    stream = io.BytesIO()
+    image.save(stream, format="JPEG", quality=int(severity))
+    stream.seek(0)
+    with Image.open(stream) as compressed:
+        return compressed.convert("RGB").copy()
+----------------------------------------------------------------------------------------------------
+文件结束：leyva_bnn/postprocess.py
+====================================================================================================
+
+05 时间排序与32帧片段读取
+原文件：E:\PhD\预训练分类头+贝叶斯网络\GenD_anomaly_detector+BNN\leyva_bnn\temporal.py
+SHA256：aff923cb0cfa6bfabb04076b3887d700d283d5ebc71a26009176101e0a4b89e5
+----------------------------------------------------------------------------------------------------
+"""Index variable-length videos without reducing time or inventing timestamps."""
+import re
+from collections import OrderedDict
+from pathlib import PurePosixPath
+
+import numpy as np
+
+
+def frame_index(row):
+    value = row.get("frame_index", "")
+    if value not in ("", None):
+        value = int(value)
+        if value < -1:
+            raise ValueError("frame_index must be nonnegative, or -1 for unknown")
+        return value
+    name = PurePosixPath(str(row.get("path", row["sample_id"])).replace("\\", "/")).name
+    match = re.fullmatch(r"frame_(\d+)\.[^.]+", name)
+    return int(match.group(1)) if match else -1
+
+
+def sequence_layout(rows):
+    groups = OrderedDict()
+    for i, row in enumerate(rows):
+        groups.setdefault(row["video_id"], []).append(i)
+    order, offsets, videos, summaries = [], [0], [], []
+    for key, indices in groups.items():
+        numbered = [(frame_index(rows[i]), i) for i in indices]
+        known = [number >= 0 for number, _ in numbered]
+        if any(known) and not all(known):
+            raise ValueError("Mixed known/unknown frame order inside a video: " + key)
+        if all(known):
+            if len({n for n, _ in numbered}) != len(numbered):
+                raise ValueError("Duplicate frame_index inside a video: " + key)
+            indices = [i for _, i in sorted(numbered)]
+        labels = {rows[i]["label"] for i in indices}
+        if len(labels) != 1:
+            raise ValueError("Inconsistent video labels")
+        start = len(order)
+        order.extend(indices)
+        videos.append(key)
+        offsets.append(len(order))
+        summaries.append({"video_id": key, "label": labels.pop(), "frames": len(indices),
+                          "sequence_start": start, "sequence_end": len(order),
+                          "frame_order": "source_frame_index" if all(known) else "manifest_order",
+                          "temporal_reduction": "none"})
+    timestamps = []
+    for i in order:
+        value = rows[i].get("timestamp_seconds", "")
+        t = float(value) if value not in ("", None) else np.nan
+        if not np.isnan(t) and (not np.isfinite(t) or t < 0):
+            raise ValueError("Invalid source timestamp")
+        timestamps.append(t)
+    arrays = {"video_ids": np.asarray(videos, dtype=str), "offsets": np.asarray(offsets, dtype=np.int64),
+              "row_indices": np.asarray(order, dtype=np.int64),
+              "sample_ids": np.asarray([rows[i]["sample_id"] for i in order], dtype=str),
+              "frame_indices": np.asarray([frame_index(rows[i]) for i in order], dtype=np.int64),
+              "timestamps_seconds": np.asarray(timestamps, dtype=np.float64)}
+    if rows and all("feature_index" in r for r in rows):
+        arrays["feature_indices"] = np.asarray([int(rows[i]["feature_index"]) for i in order], dtype=np.int64)
+    return arrays, summaries
+----------------------------------------------------------------------------------------------------
+文件结束：leyva_bnn/temporal.py
+====================================================================================================
+
+05 时间排序与32帧片段读取
+原文件：E:\PhD\预训练分类头+贝叶斯网络\GenD_anomaly_detector+BNN\leyva_bnn\video_data.py
+SHA256：ed9f7b7f91e73a2f9d827ceb0b366b9c75f528cb7858f5b94216cc935dbe0503
+----------------------------------------------------------------------------------------------------
+"""Identical, ordered, fixed-length clips for mean/CNN/TCN comparisons."""
+import json
+import math
+from collections import OrderedDict
+
+import numpy as np
+import torch
+from torch.utils.data import Dataset
+
+from .temporal import frame_index
+
+
+class VideoObservations(Dataset):
+    def __init__(self, rows, config, features, require_targets=True):
+        if features is None:
+            raise ValueError("Video experiments require provenance-checked per-frame GenD features")
+        self.features, self.config = features, config
+        self.clips = []
+        groups = OrderedDict()
+        for row in rows:
+            groups.setdefault(row["video_id"], []).append(row)
+        short, dropped, used = [], 0, 0
+        for video, members in groups.items():
+            for name in ("source_id", "label", "split", "track_id", "dataset", "method", "engine",
+                         "manipulation", "condition", "condition_value"):
+                if len({r.get(name, "") for r in members}) != 1:
+                    raise ValueError("Inconsistent video/face-track metadata: " + video)
+            numbers = [frame_index(r) for r in members]
+            times = [r.get("timestamp_seconds", "") for r in members]
+            known_times = all(t not in ("", None) for t in times)
+            if all(n >= 0 for n in numbers):
+                members = sorted(members, key=frame_index)
+                positions = np.asarray([frame_index(r) for r in members], dtype=np.float64)
+            elif known_times:
+                members = sorted(members, key=lambda r: float(r["timestamp_seconds"]))
+                positions = np.asarray([float(r["timestamp_seconds"]) for r in members])
+            else:
+                raise ValueError("Video needs explicit frame indices or timestamps; manifest order is insufficient: " + video)
+            if not np.isfinite(positions).all() or np.any(positions < 0) or np.any(np.diff(positions) <= 0):
+                raise ValueError("Duplicate/nonfinite/nonmonotonic frame positions: " + video)
+            if any(t not in ("", None) for t in times) and not known_times:
+                raise ValueError("Mixed known/unknown timestamps: " + video)
+            if known_times:
+                timeline = np.asarray([float(r["timestamp_seconds"]) for r in members])
+                if not np.isfinite(timeline).all() or np.any(timeline < 0) or np.any(np.diff(timeline) <= 0):
+                    raise ValueError("Timestamps disagree with frame order: " + video)
+            if len(members) < config.sequence_length:
+                short.append(video)
+            remainder = len(members) % config.sequence_length
+            dropped += remainder
+            for start in range(0, len(members) - config.sequence_length + 1, config.sequence_length):
+                selected = members[start:start + config.sequence_length]
+                # Never join across a missing-frame gap or invent an FPS.
+                spacing = np.diff(positions[start:start + config.sequence_length])
+                if not np.allclose(spacing, spacing[0], rtol=0.02, atol=1e-6):
+                    raise ValueError("Irregular frame spacing inside clip; regenerate uniform samples: " + video)
+                if known_times:
+                    spacing_t = np.diff(timeline[start:start + config.sequence_length])
+                    if not np.allclose(spacing_t, spacing_t[0], rtol=0.02, atol=1e-6):
+                        raise ValueError("Irregular timestamp spacing inside clip: " + video)
+                indices = [int(r["feature_index"]) for r in selected]
+                if min(indices) < 0 or max(indices) >= len(features) or len(set(indices)) != len(indices):
+                    raise ValueError("Invalid/duplicate per-frame feature indices")
+                value = config.target_value
+                if require_targets:
+                    targets = ([config.target_value] if config.target_mode == "constant"
+                               else [r.get("target") for r in selected])
+                    if any(v in (None, "") or not math.isfinite(float(v)) for v in targets):
+                        raise ValueError("Explicit finite clip target y_n is required")
+                    if len({float(v) for v in targets}) != 1:
+                        raise ValueError("One clip output requires a consistent scalar target across its frames")
+                    value = float(targets[0])
+                record = {"sample_id": video + "::clip_{:06d}".format(start), "video_id": video,
+                          "source_id": selected[0]["source_id"], "split": selected[0]["split"],
+                          "label": selected[0]["label"], "score_unit": "clip", "frames": len(selected),
+                          "first_frame_index": frame_index(selected[0]), "last_frame_index": frame_index(selected[-1]),
+                          "sample_period_seconds": float(spacing_t[0]) if known_times else "",
+                          "frame_sample_ids": json.dumps([r["sample_id"] for r in selected]),
+                          "feature_indices": json.dumps(indices)}
+                for key in ("dataset", "method", "engine", "manipulation", "condition", "condition_value"):
+                    if key in selected[0]:
+                        record[key] = selected[0][key]
+                self.clips.append((record, indices, value if require_targets else 0.0))
+                used += len(selected)
+        self.coverage = {"input_videos": len(groups), "included_videos": len({c[0]["video_id"] for c in self.clips}),
+                         "input_frames": len(rows), "used_frames": used, "dropped_frames": dropped,
+                         "short_video_ids": short, "clips": len(self.clips),
+                         "window_policy": "nonoverlapping fixed-length clips; discard short tails, never pad",
+                         "physical_time": "source timestamps when provided; no FPS inferred from frame indices"}
+        if not self.clips:
+            raise ValueError("No complete clips; inspect sequence_length and available frames")
+
+    def __len__(self):
+        return len(self.clips)
+
+    def __getitem__(self, index):
+        _, indices, target = self.clips[index]
+        x = torch.from_numpy(np.asarray(self.features[indices], dtype=np.float32).copy())
+        if tuple(x.shape) != (self.config.sequence_length, self.config.input_dim) or not torch.isfinite(x).all():
+            raise ValueError("Invalid clip features")
+        return x, torch.tensor(float(target), dtype=torch.float32), index
+
+    def records(self):
+        return [dict(c[0]) for c in self.clips]
+----------------------------------------------------------------------------------------------------
+文件结束：leyva_bnn/video_data.py
+====================================================================================================
+
+06 TCN、普通1D CNN与平均对照
+原文件：E:\PhD\预训练分类头+贝叶斯网络\GenD_anomaly_detector+BNN\leyva_bnn\temporal_encoder.py
+SHA256：2933a58991a24cf57027c64537f2c03794cba0e03ab68bf5ca1d1e8793f4a3b6
+----------------------------------------------------------------------------------------------------
+"""Offline temporal extension: identical CNN/TCN blocks except for dilation.
+
+No averaging precedes temporal convolutions. A shared learned attention readout
+produces one clip embedding; the explicit mean baseline has no temporal network.
+"""
+import torch
+from torch import nn
+
+
+class ResidualTemporalBlock(nn.Module):
+    def __init__(self, channels, kernel, dilation, dropout):
+        super().__init__()
+        padding = dilation * (kernel - 1) // 2
+        self.net = nn.Sequential(
+            nn.Conv1d(channels, channels, kernel, padding=padding, dilation=dilation),
+            nn.ReLU(), nn.Dropout(dropout),
+            nn.Conv1d(channels, channels, kernel, padding=padding, dilation=dilation),
+            nn.ReLU(), nn.Dropout(dropout))
+
+    def forward(self, x):
+        return torch.relu(x + self.net(x))
+
+
+class TemporalEncoder(nn.Module):
+    def __init__(self, config):
+        super().__init__()
+        self.mode = config.temporal_model
+        self.length = config.sequence_length
+        self.dimension = config.input_dim
+        self.dilations = ([2 ** i for i in range(config.temporal_blocks)]
+                          if self.mode == "tcn" else [1] * config.temporal_blocks)
+        self.receptive_field = 1 + 2 * (config.temporal_kernel_size - 1) * sum(self.dilations)
+        if self.mode in ("cnn1d", "tcn"):
+            channels = config.temporal_channels
+            self.input_projection = nn.Conv1d(config.input_dim, channels, 1)
+            self.blocks = nn.Sequential(*[
+                ResidualTemporalBlock(channels, config.temporal_kernel_size, d, config.temporal_dropout)
+                for d in self.dilations])
+            self.attention = nn.Conv1d(channels, 1, 1)
+            self.output_projection = nn.Linear(channels, config.input_dim)
+
+    def forward(self, x):
+        if x.ndim != 3 or tuple(x.shape[1:]) != (self.length, self.dimension):
+            raise ValueError("Expected B x sequence_length x 1024 ordered GenD features")
+        if self.mode == "mean":
+            return x.mean(dim=1)
+        if self.mode not in ("cnn1d", "tcn"):
+            raise ValueError("A temporal model must be selected")
+        h = self.blocks(torch.relu(self.input_projection(x.transpose(1, 2))))
+        weights = torch.softmax(self.attention(h), dim=-1)
+        return self.output_projection((h * weights).sum(dim=-1))
+----------------------------------------------------------------------------------------------------
+文件结束：leyva_bnn/temporal_encoder.py
+====================================================================================================
+
+07 贝叶斯头、先验、guide与Gaussian观测
+原文件：E:\PhD\预训练分类头+贝叶斯网络\GenD_anomaly_detector+BNN\leyva_bnn\models.py
+SHA256：52a48c00b36dea0f7af833803cc274bbe1ad8e00f33d831d7aa04082251636ee
+----------------------------------------------------------------------------------------------------
+"""Paper table 1 / author stable forward order, with an explicit Gaussian model."""
+import math
+
+import pyro
+import pyro.distributions as dist
+import torch
+from torch import nn
+from torch.nn import functional as F
+
+from .temporal_encoder import TemporalEncoder
+
+
+class FineToCoarse(nn.Module):
+    """224 RGB -> 22*22*32. Layout disagreements are selectable, never hidden."""
+
+    output_dim = 15488
+
+    def __init__(self, layout):
+        super().__init__()
+        self.layout = layout
+        self.conv1 = nn.Conv2d(3, 16, 5)
+        self.conv2 = nn.Conv2d(16, 24, 5)
+        self.conv3 = nn.Conv2d(24, 32, 5)
+        self.pool = nn.AvgPool2d(4, stride=2)
+        self.bn = nn.BatchNorm2d(32)
+        # Paper section 4 specifies Xavier; this is a repair to stable's default init.
+        for layer in (self.conv1, self.conv2, self.conv3):
+            nn.init.xavier_uniform_(layer.weight)
+            nn.init.zeros_(layer.bias)
+
+    def forward(self, x):
+        if x.ndim != 4 or tuple(x.shape[1:]) != (3, 224, 224):
+            raise ValueError("Paper CNN requires Bx3x224x224 RGB tensors")
+        for layer in (self.conv1, self.conv2, self.conv3):
+            x = layer(x)
+            x = self.pool(torch.sigmoid(x)) if self.layout == "author_stable" else torch.sigmoid(self.pool(x))
+        return self.bn(x).flatten(1)
+
+
+class GaussianHead(nn.Module):
+    """Four Gaussian sites: two weight matrices AND their biases. No extra activation."""
+
+    def __init__(self, config):
+        super().__init__()
+        self.config = config
+        shapes = {"fc1_weight": (512, config.input_dim), "fc1_bias": (512,),
+                  "out_weight": (1, 512), "out_bias": (1,)}
+        # Preserve stable.guide's randn means and randn raw scales (softplus below).
+        self.means = nn.ParameterDict({k: nn.Parameter(torch.randn(v)) for k, v in shapes.items()})
+        self.rhos = nn.ParameterDict({k: nn.Parameter(torch.randn(v)) for k, v in shapes.items()})
+
+    def sample(self, posterior):
+        if posterior:
+            pyro.module("variational_head", self, update_module_params=True)
+        weights = {}
+        for name, mean in self.means.items():
+            if posterior:
+                loc, scale = mean, F.softplus(self.rhos[name])
+            else:
+                loc = torch.full_like(mean, self.config.prior_mean)
+                scale = torch.full_like(mean, 1 / math.sqrt(self.config.prior_precision))
+            weights[name] = pyro.sample(name, dist.Normal(loc, scale).to_event(mean.ndim))
+        return weights
+
+    def forward(self, x, weights):
+        if x.ndim != 2 or x.shape[1] != self.config.input_dim:
+            raise ValueError("Feature matrix does not match configured head dimension")
+        if self.config.layout == "author_stable":
+            x = F.dropout(x, self.config.dropout, self.training)
+        x = F.linear(x, weights["fc1_weight"], weights["fc1_bias"])
+        if self.config.layout == "paper_table1":
+            x = F.dropout(x, self.config.dropout, self.training)
+        return F.linear(x, weights["out_weight"], weights["out_bias"]).squeeze(-1)
+
+
+class BayesianDetector(nn.Module):
+    def __init__(self, config):
+        super().__init__()
+        self.config = config.validate()
+        self.encoder = FineToCoarse(config.layout) if config.architecture == "paper_cnn" else nn.Identity()
+        self.head = GaussianHead(config)
+        # Initialize the SAME Bayesian head before any optional temporal parameters.
+        self.temporal = TemporalEncoder(config) if config.temporal_model != "none" else None
+
+    def encode(self, x):
+        features = self.encoder(x)
+        return self.temporal(features) if self.temporal is not None else features
+
+    def model(self, x, target, total_size=None, indices=None):
+        # Only the small paper CNN is trainable here; GenD features are offline/frozen.
+        if self.config.architecture == "paper_cnn":
+            pyro.module("encoder", self.encoder, update_module_params=True)
+        if self.temporal is not None:
+            pyro.module("temporal_encoder", self.temporal, update_module_params=True)
+        weights = self.head.sample(posterior=False)
+        prediction = self.head(self.encode(x), weights)
+        if target is None or target.shape != prediction.shape or not torch.isfinite(target).all():
+            raise ValueError("Every observation needs a finite scalar target y_n")
+        sigma = prediction.new_tensor(self.config.observation_precision ** -0.5)
+        if self.config.loss_scaling == "dataset_plate":
+            if total_size is None or indices is None:
+                raise ValueError("dataset_plate requires full size and minibatch indices")
+            plate = pyro.plate("observations", int(total_size), subsample=indices)
+        else:
+            plate = pyro.plate("observations", len(x))
+        with plate:
+            pyro.sample("obs", dist.Normal(prediction, sigma), obs=target)
+        return prediction
+
+    def guide(self, x, target, total_size=None, indices=None):
+        return self.head.sample(posterior=True)
+----------------------------------------------------------------------------------------------------
+文件结束：leyva_bnn/models.py
+====================================================================================================
+
+08 ELBO、SGD、参数更新与后验采样
+原文件：E:\PhD\预训练分类头+贝叶斯网络\GenD_anomaly_detector+BNN\leyva_bnn\engine.py
+SHA256：c4fd85795ab1ce61afc4f430d4ab8521b6eb79c10b1415561ffd07c7e14f9c81
+----------------------------------------------------------------------------------------------------
+"""Actual Pyro TraceGraph_ELBO + SGD, isolated parameter stores and full checkpoints."""
+import copy
+import math
+from contextlib import contextmanager
+from pathlib import Path
+
+import pyro
+from pyro.infer import SVI, TraceGraph_ELBO
+import torch
+
+from .config import Config
+from .models import BayesianDetector
+
+
+def load_torch(path, device="cpu"):
+    # Checkpoints are trusted local artifacts; modern torch changed weights_only's default.
+    try:
+        return torch.load(str(path), map_location=device, weights_only=False)
+    except TypeError:
+        return torch.load(str(path), map_location=device)
+
+
+class Engine:
+    def __init__(self, config):
+        self.config = config.validate()
+        self.device = torch.device(config.device)
+        if self.device.type == "cuda" and not torch.cuda.is_available():
+            raise ValueError("CUDA requested but unavailable")
+        with torch.random.fork_rng(devices=[]):
+            torch.manual_seed(config.seed)
+            self.detector = BayesianDetector(config).to(self.device)
+        self.store = {"params": {}, "constraints": {}}
+        clip = (None if config.gradient_clip_norm_per_tensor is None else
+                {"clip_norm": float(config.gradient_clip_norm_per_tensor)})
+        # Pyro applies this norm limit to EACH parameter tensor, not one global norm.
+        self.optimizer = pyro.optim.ExponentialLR({
+            "optimizer": torch.optim.SGD,
+            "optim_args": {"lr": config.learning_rate, "momentum": 0.0, "weight_decay": 0.0},
+            "gamma": config.lr_gamma,
+        }, clip_args=clip)
+        self.elbo = TraceGraph_ELBO(num_particles=config.elbo_particles)
+        self.svi = SVI(self.detector.model, self.detector.guide, self.optimizer, loss=self.elbo)
+        self.updates = 0
+        self.scheduler_steps = 0
+
+    @contextmanager
+    def active(self):
+        with pyro.get_param_store().scope(self.store):
+            yield
+
+    def step(self, x, target, total_size=None, indices=None):
+        self.detector.train()
+        with self.active():
+            loss = self.svi.step(x.to(self.device), target.to(self.device), total_size,
+                                 None if indices is None else indices.to(self.device))
+        if not math.isfinite(loss) or any(not torch.isfinite(p).all() for p in self.detector.parameters()):
+            raise FloatingPointError("Nonfinite ELBO or parameter: inspect source-style initialization/scaling")
+        self.updates += 1
+        return loss
+
+    def finish_epoch(self, epoch):
+        if epoch % self.config.lr_step_epochs == 0:
+            with self.active():
+                self.optimizer.step()
+            self.scheduler_steps += 1
+
+    def learning_rates(self):
+        return sorted({float(o.optimizer.param_groups[0]["lr"]) for o in self.optimizer.optim_objs.values()})
+
+    @torch.no_grad()
+    def evaluate_loss(self, x, target, total_size=None, indices=None, seed=100):
+        self.detector.eval()
+        devices = [self.device.index or 0] if self.device.type == "cuda" else []
+        with torch.random.fork_rng(devices=devices), self.active():
+            torch.manual_seed(seed)
+            return self.svi.evaluate_loss(x.to(self.device), target.to(self.device), total_size,
+                                          None if indices is None else indices.to(self.device))
+
+    @torch.no_grad()
+    def predict(self, x, draws=None, seed=101, return_draws=False):
+        """Batched scoring uses SAME sampled weight sets for every call with the same seed."""
+        draws = self.config.prediction_draws if draws is None else draws
+        if type(draws) is not int or draws < 2:
+            raise ValueError("At least two posterior draws are required")
+        self.detector.eval()
+        x = x.to(self.device)
+        features = self.detector.encode(x)
+        samples = []
+        devices = [self.device.index or 0] if self.device.type == "cuda" else []
+        with torch.random.fork_rng(devices=devices), self.active():
+            torch.manual_seed(seed)
+            for _ in range(draws):
+                weights = self.detector.guide(None, None)
+                samples.append(self.detector.head(features, weights))
+        outputs = torch.stack(samples)
+        result = {"posterior_mean": outputs.mean(0), "posterior_variance": outputs.var(0, unbiased=True)}
+        if self.config.target_value is not None:
+            sigma = self.config.observation_precision ** -0.5
+            target = outputs.new_tensor(float(self.config.target_value))
+            terms = torch.distributions.Normal(outputs, sigma).log_prob(target)
+            result["predictive_log_density"] = torch.logsumexp(terms, 0) - math.log(draws)
+        name = "posterior_mean" if self.config.score_kind == "mean_output" else "predictive_log_density"
+        if name not in result:
+            raise ValueError("Predictive log density requires an explicit constant evaluation target")
+        result["genuine_score"] = result[name]
+        if any(not torch.isfinite(v).all() for v in result.values()):
+            raise FloatingPointError("Nonfinite posterior prediction")
+        if return_draws:
+            result["draws"] = outputs
+        return {k: v.cpu() for k, v in result.items()}
+
+    def save(self, path, metadata=None):
+        path = Path(path)
+        with self.active():
+            payload = {"format_version": 1, "config": self.config.to_dict(),
+                       "detector": copy.deepcopy(self.detector.state_dict()),
+                       "param_store": copy.deepcopy(pyro.get_param_store().get_state()),
+                       "optimizer": copy.deepcopy(self.optimizer.get_state()),
+                       "updates": self.updates, "scheduler_steps": self.scheduler_steps,
+                       "metadata": metadata or {}, "torch_rng_state": torch.get_rng_state()}
+        torch.save(payload, str(path))
+
+    @classmethod
+    def load(cls, path, device="cpu"):
+        checkpoint = load_torch(path, device)
+        if checkpoint.get("format_version") != 1:
+            raise ValueError("Not a Leyva rebuild checkpoint; legacy SVDD parameters cannot be reused")
+        config = Config(**checkpoint["config"])
+        config.device = device
+        engine = cls(config)
+        engine.detector.load_state_dict(checkpoint["detector"], strict=True)
+        engine.store = checkpoint["param_store"]
+        engine.optimizer.set_state(checkpoint["optimizer"])
+        engine.updates = checkpoint["updates"]
+        engine.scheduler_steps = checkpoint["scheduler_steps"]
+        return engine, checkpoint["metadata"]
+----------------------------------------------------------------------------------------------------
+文件结束：leyva_bnn/engine.py
+====================================================================================================
+
+09 逐帧特征提取、训练与评分调度、人工阈值
+原文件：E:\PhD\预训练分类头+贝叶斯网络\GenD_anomaly_detector+BNN\leyva_bnn\workflows.py
+SHA256：241c49cfd5e06044716506229f37753aa203dd21796dc88dfb637bb1ca760490
+----------------------------------------------------------------------------------------------------
+"""Three roles: real-only training, held-out validation, final testing."""
+import csv
+import json
+import math
+import os
+import random
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+import pyro
+import torch
+from torch.utils.data import DataLoader, Dataset
+
+from .data import Observations, feature_contract, read_manifest, sha256
+from .engine import Engine
+from .temporal import frame_index, sequence_layout
+
+
+def write_json(path, value):
+    Path(path).write_text(json.dumps(value, ensure_ascii=False, indent=2, allow_nan=False), encoding="utf-8")
+
+
+def write_rows(path, rows):
+    rows = list(rows)
+    if not rows:
+        raise ValueError("Cannot write an empty score/manifest table")
+    fields = list(dict.fromkeys(k for row in rows for k in row))
+    with Path(path).open("w", encoding="utf-8-sig", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=fields)
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+def new_directory(path):
+    path = Path(path)
+    path.mkdir(parents=True, exist_ok=False)
+    return path
+
+
+def environment():
+    return {"torch": torch.__version__, "pyro": pyro.__version__, "numpy": np.__version__}
+
+
+def train(config, manifest, out, features=None, metadata=None, image_root=None):
+    if config.temporal_model != "none":
+        from .video_workflows import train_video
+        return train_video(config, manifest, out, features, metadata, image_root)
+    config.validate(training=True)
+    rows = read_manifest(manifest)
+    # Fake validation rows are available for score plots/manual thresholds, never the ELBO.
+    sets = {split: [r for r in rows if r["split"] == split and r["label"] == "real"]
+            for split in ("train", "validation")}
+    if not all(sets.values()):
+        raise ValueError("Need independent genuine train AND validation roles")
+    values, contract = None, None
+    if config.architecture == "gend_features":
+        if features is None or metadata is None:
+            raise ValueError("Extract fine-tuned GenD frame features and supply their metadata first")
+        values, contract = feature_contract(features, metadata, manifest, config)
+    elif features is not None:
+        raise ValueError("Paper CNN consumes pixels, not GenD caches")
+    datasets = {k: Observations(v, config, values, image_root) for k, v in sets.items()}
+    # Validate all TRAIN/VALIDATION targets before creating an output directory or updating parameters.
+    for split in sets:
+        for row in sets[split]:
+            value = config.target_value if config.target_mode == "constant" else row.get("target")
+            if value is None or value == "" or not math.isfinite(float(value)):
+                raise ValueError("Explicit finite y_n missing in " + split)
+    out = new_directory(out)
+    random.seed(config.seed)
+    np.random.seed(config.seed)
+    torch.manual_seed(config.seed)
+    loader_rng = torch.Generator().manual_seed(config.seed)
+    loaders = {k: DataLoader(v, batch_size=config.batch_size, shuffle=(k == "train"),
+                             drop_last=False, num_workers=0, generator=loader_rng if k == "train" else None)
+               for k, v in datasets.items()}
+    registration = {"config": config.to_dict(), "environment": environment(),
+                    "manifest_sha256": sha256(manifest), "feature_contract": contract,
+                    "samples": {k: len(v) for k, v in datasets.items()},
+                    "training_unit": config.feature_unit if values is not None else "image",
+                    "validation_updates": False, "final_test_read": False,
+                    "protocol": "train_validation_test_manual_threshold_v1",
+                    "validation_loss_labels": "real only; fake validation rows are scoring-only",
+                    "validation_fake_observations": sum(r["split"] == "validation" and r["label"] == "fake" for r in rows),
+                    "drop_last": False, "loss": "Pyro TraceGraph_ELBO with observed scalar Gaussian",
+                    "fidelity": "explicit reconstruction, not author-confirmed complete replication"}
+    write_json(out / "registration.json", registration)
+    engine = Engine(config)
+    best, best_epoch, history = float("inf"), 0, []
+    for epoch in range(1, config.epochs + 1):
+        total, seen, batch_count = 0.0, [], 0
+        rates = engine.learning_rates() or [config.learning_rate]
+        for x, target, indices in loaders["train"]:
+            total += engine.step(x, target, len(datasets["train"]), indices)
+            seen.extend(indices.tolist())
+            batch_count += 1
+        if sorted(seen) != list(range(len(datasets["train"]))):
+            raise RuntimeError("An epoch did not cover every training observation exactly once")
+        before = engine.updates
+        val_total = sum(engine.evaluate_loss(x, target, len(datasets["validation"]), indices,
+                                             seed=config.seed + 100)
+                        for x, target, indices in loaders["validation"])
+        if engine.updates != before or not math.isfinite(val_total):
+            raise RuntimeError("Validation updated parameters or returned nonfinite loss")
+        objective = val_total / len(datasets["validation"])
+        engine.finish_epoch(epoch)
+        record = {"epoch": epoch, "train_elbo_loss_per_observation": total / len(seen),
+                  "validation_elbo_loss_per_observation": objective, "observations_seen": len(seen),
+                  "unique_observations_seen": len(set(seen)), "batches": batch_count,
+                  "learning_rate_used": rates[0], "optimizer_updates": engine.updates,
+                  "scheduler_steps": engine.scheduler_steps}
+        history.append(record)
+        if objective < best - config.min_delta:
+            best, best_epoch = objective, epoch
+            engine.save(out / "best.pt", {"epoch": epoch, "validation_loss": best, "registration": registration})
+        write_rows(out / "history.csv", history)
+        print(json.dumps(record), flush=True)
+        if config.patience is not None and epoch - best_epoch >= config.patience:
+            break
+    engine.save(out / "last.pt", {"epoch": epoch, "registration": registration})
+    result = {"epochs_run": epoch, "best_epoch": best_epoch, "selection": "genuine validation ELBO only",
+              "validation_loss": best, "updates": engine.updates, "complete_epochs": True}
+    write_json(out / "completion.json", result)
+    return result
+
+
+def extract(manifest, checkpoint, out, image_root=None, batch_size=32, device="cpu",
+            normalization="none", expected_sha256=None, split=None, degradation="none", severity=None):
+    from .gend import FineTunedGenD
+    rows = read_manifest(manifest)
+    if split is not None:
+        rows = [r for r in rows if r["split"] == split]
+    if not rows:
+        raise ValueError("The requested extraction split is empty")
+    from .postprocess import validate_degradation, degrade_image
+    validate_degradation(degradation, severity)
+    if degradation != "none" and any(r["split"] != "test" for r in rows):
+        raise ValueError("Paper postprocessing experiment applies to test images only; use --split test")
+    if batch_size < 1 or normalization not in ("none", "l2"):
+        raise ValueError("Invalid extraction settings")
+    encoder = FineTunedGenD(checkpoint, expected_sha256).to(device)
+
+    class Images(Dataset):
+        def __len__(self):
+            return len(rows)
+
+        def __getitem__(self, i):
+            p = Path(rows[i]["path"])
+            p = p if p.is_absolute() else Path(image_root or ".") / p
+            with Image.open(str(p)) as image:
+                return encoder.preprocess(degrade_image(image.convert("RGB"), degradation, severity))
+
+    out = new_directory(out)
+    cache = np.lib.format.open_memmap(str(out / "features.npy"), mode="w+", dtype=np.float32,
+                                    shape=(len(rows), 1024))
+    offset = 0
+    for batch in DataLoader(Images(), batch_size=batch_size, shuffle=False, drop_last=False, num_workers=0):
+        values = encoder(batch.to(device), normalization).cpu().numpy()
+        if values.shape != (len(batch), 1024) or not np.isfinite(values).all():
+            raise ValueError("Invalid GenD output")
+        cache[offset:offset+len(batch)] = values
+        offset += len(batch)
+    cache.flush()
+    del cache
+    output_rows = [dict(r, feature_index=i) for i, r in enumerate(rows)]
+    if degradation != "none":
+        output_rows = [dict(r, condition=degradation, condition_value=severity) for r in output_rows]
+    write_rows(out / "manifest.csv", output_rows)
+    sequences, summaries = sequence_layout(output_rows)
+    np.savez(out / "sequence_index.npz", **sequences)
+    write_rows(out / "video_sequences.csv", summaries)
+    info = dict(encoder.provenance, dimension=1024, feature_unit="frame", normalization=normalization,
+                temporal_reduction="none",
+                manifest_sha256=sha256(out / "manifest.csv"), features_sha256=sha256(out / "features.npy"),
+                source_manifest_sha256=sha256(manifest), samples=offset, environment=environment())
+    info["postprocessing"] = {"kind": degradation, "severity": severity,
+                              "stage": "RGB crop before checkpoint preprocessing; same transform for every frame"}
+    write_json(out / "metadata.json", info)
+    return info
+
+
+def predict(checkpoint, manifest, out, split="validation", features=None, metadata=None,
+            image_root=None, device="cpu"):
+    if split not in ("validation", "test"):
+        raise ValueError("Predict validation or test; development/calibration roles were removed")
+    engine, saved = Engine.load(checkpoint, device)
+    config = engine.config
+    if config.temporal_model != "none":
+        from .video_workflows import predict_video
+        return predict_video(engine, saved, checkpoint, manifest, out, split, features, metadata)
+    rows = [r for r in read_manifest(manifest) if r["split"] == split]
+    values = None
+    contract = None
+    if config.architecture == "gend_features":
+        if features is None or metadata is None:
+            raise ValueError("GenD scoring requires --features and --metadata")
+        values, contract = feature_contract(features, metadata, manifest, config)
+        trained_contract = saved.get("registration", {}).get("feature_contract")
+        for name in ("checkpoint_sha256", "normalization", "feature_unit", "dimension", "temporal_reduction"):
+            if trained_contract is None or contract.get(name) != trained_contract.get(name):
+                raise ValueError("Scoring encoder/feature contract differs from training: " + name)
+    # Scoring does not need fake regression targets; supply a harmless explicit value only to the loader.
+    from dataclasses import replace
+    loader_config = replace(config, target_mode="constant", target_value=0.0)
+    dataset = Observations(rows, loader_config, values, image_root)
+    out = new_directory(out)
+    scores, sampled = [], []
+    for x, _, indices in DataLoader(dataset, batch_size=config.batch_size, shuffle=False, drop_last=False):
+        result = engine.predict(x, return_draws=True)
+        sampled.extend(result.pop("draws").T.numpy())
+        for j, index in enumerate(indices.tolist()):
+            scores.append(dict(rows[index], frame_index=frame_index(rows[index]), score_unit="frame",
+                               **{k: float(v[j]) for k, v in result.items()}))
+    write_rows(out / "frame_scores.csv", scores)
+    sequences, summaries = sequence_layout(scores)
+    order = sequences["row_indices"]
+    for key in ("posterior_mean", "posterior_variance", "genuine_score"):
+        sequences[key] = np.asarray([scores[i][key] for i in order], dtype=np.float32)
+    sequences["weight_draw_outputs"] = np.stack(sampled)[order]
+    np.savez(out / "frame_sequences.npz", **sequences)
+    write_rows(out / "video_sequences.csv", summaries)
+    write_json(out / "scoring.json", {"checkpoint_sha256": sha256(checkpoint), "config": config.to_dict(),
+                                     "temporal_reduction": "none", "score_unit": "frame",
+                                     "mc_expectation_axis": "weight_draws_only",
+                                     "high_score": "real", "split": split, "videos": len(summaries),
+                                     "frames": len(scores), "video_decision": "not defined"})
+    return scores
+
+
+def set_threshold(scores_path, output, threshold, note=""):
+    with Path(scores_path).open(encoding="utf-8-sig", newline="") as stream:
+        rows = list(csv.DictReader(stream))
+    if not rows or any(r["split"] != "validation" for r in rows):
+        raise ValueError("Choose a manual threshold from validation scores, never test scores")
+    if any(r["label"] not in ("real", "fake") for r in rows):
+        raise ValueError("Invalid validation labels")
+    units = {r.get("score_unit") for r in rows}
+    if len(units) != 1 or not units.issubset({"frame", "clip", "video"}):
+        raise ValueError("Threshold selection requires a single explicit score unit")
+    unit = next(iter(units))
+    if unit == "video" and len({r["video_id"] for r in rows}) != len(rows):
+        raise ValueError("Video threshold selection requires one score per video")
+    values = np.asarray([float(r["genuine_score"]) for r in rows])
+    if not np.isfinite(values).all():
+        raise ValueError("Invalid validation scores")
+    if not math.isfinite(threshold):
+        raise ValueError("Threshold must be finite")
+    if Path(output).exists():
+        raise FileExistsError("Refusing to overwrite an existing threshold")
+    result = {"threshold": threshold, "high_score": "real", "fake_rule": "genuine_score < threshold",
+              "selection": "manual_validation_inspection", "selection_split": "validation",
+              "labels_inspected": sorted({r["label"] for r in rows}), "score_unit": unit,
+              "note": note, "validation_scores_sha256": sha256(scores_path), "samples": len(values)}
+    sidecar = Path(scores_path).parent / "scoring.json"
+    if sidecar.exists():
+        result["checkpoint_sha256"] = json.loads(sidecar.read_text(encoding="utf-8-sig")).get("checkpoint_sha256")
+    write_json(output, result)
+    return result
+----------------------------------------------------------------------------------------------------
+文件结束：leyva_bnn/workflows.py
+====================================================================================================
+
+10 视频级训练与片段到视频的分数汇总
+原文件：E:\PhD\预训练分类头+贝叶斯网络\GenD_anomaly_detector+BNN\leyva_bnn\video_workflows.py
+SHA256：f9f1bc362dcdaa235b337e2ec25702a2a6257e72906875a68e977097864a92b2
+----------------------------------------------------------------------------------------------------
+"""Genuine-only clip training and explicit clip/video scoring; GenD stays frozen."""
+import hashlib
+import json
+import math
+import random
+from collections import OrderedDict
+
+import numpy as np
+import torch
+from torch.utils.data import DataLoader
+
+from .data import feature_contract, read_manifest, sha256
+from .engine import Engine
+from .video_data import VideoObservations
+from .workflows import environment, new_directory, write_json, write_rows
+
+
+def train_video(config, manifest, out, features=None, metadata=None, image_root=None):
+    config.validate(training=True)
+    if features is None or metadata is None or image_root is not None:
+        raise ValueError("Temporal training uses --features/--metadata, not image_root")
+    rows = read_manifest(manifest)
+    values, contract = feature_contract(features, metadata, manifest, config)
+    datasets = {s: VideoObservations([r for r in rows if r["split"] == s and r["label"] == "real"], config, values)
+                for s in ("train", "validation")}
+    out = new_directory(out)
+    random.seed(config.seed)
+    np.random.seed(config.seed)
+    torch.manual_seed(config.seed)
+    generator = torch.Generator().manual_seed(config.seed)
+    loaders = {s: DataLoader(d, batch_size=config.batch_size, shuffle=(s == "train"), drop_last=False,
+                             num_workers=0, generator=generator if s == "train" else None)
+               for s, d in datasets.items()}
+    membership = {s: d.records() for s, d in datasets.items()}
+    fingerprint = hashlib.sha256(json.dumps(membership, sort_keys=True).encode("utf-8")).hexdigest()
+    engine = Engine(config)
+    registration = {"config": config.to_dict(), "environment": environment(), "feature_contract": contract,
+                    "manifest_sha256": sha256(manifest), "clip_membership_sha256": fingerprint,
+                    "samples": {s: len(d) for s, d in datasets.items()}, "training_unit": "clip",
+                    "coverage": {s: d.coverage for s, d in datasets.items()}, "validation_updates": False,
+                    "final_test_read": False, "drop_last": False, "gend_trainable": False,
+                    "protocol": "train_validation_test_manual_threshold_v1",
+                    "validation_loss_labels": "real only; fake validation rows are scoring-only",
+                    "validation_fake_frames": sum(r["split"] == "validation" and r["label"] == "fake" for r in rows),
+                    "temporal_trainable": config.temporal_model in ("cnn1d", "tcn"),
+                    "temporal_parameter_count": sum(p.numel() for p in engine.detector.temporal.parameters()),
+                    "temporal_readout": "raw feature mean" if config.temporal_model == "mean" else "learned attention after convolutions",
+                    "temporal_context": "offline, noncausal; not a future-prediction task",
+                    "video_rule": "minimum genuine_score across complete clips; no temporal score mean",
+                    "loss": "TraceGraph_ELBO with explicit clip-level Gaussian target",
+                    "fidelity": "temporal extension with unconfirmed target assumption, not paper reproduction"}
+    if config.temporal_model != "mean":
+        registration["convolution_receptive_field_frames"] = engine.detector.temporal.receptive_field
+    write_json(out / "registration.json", registration)
+    for split, records in membership.items():
+        write_rows(out / (split + "_clips.csv"), records)
+    best, best_epoch, history = float("inf"), 0, []
+    for epoch in range(1, config.epochs + 1):
+        total, seen, batches = 0.0, [], 0
+        rates = engine.learning_rates() or [config.learning_rate]
+        for x, target, indices in loaders["train"]:
+            total += engine.step(x, target, len(datasets["train"]), indices)
+            seen.extend(indices.tolist())
+            batches += 1
+        if sorted(seen) != list(range(len(datasets["train"]))):
+            raise RuntimeError("An epoch did not cover every training clip exactly once")
+        before = engine.updates
+        val_total = sum(engine.evaluate_loss(x, y, len(datasets["validation"]), i, seed=config.seed + 100)
+                        for x, y, i in loaders["validation"])
+        if engine.updates != before or not math.isfinite(val_total):
+            raise RuntimeError("Invalid validation")
+        objective = val_total / len(datasets["validation"])
+        engine.finish_epoch(epoch)
+        record = {"epoch": epoch, "train_elbo_loss_per_observation": total / len(seen),
+                  "validation_elbo_loss_per_observation": objective, "observations_seen": len(seen),
+                  "unique_observations_seen": len(set(seen)), "batches": batches,
+                  "learning_rate_used": rates[0], "optimizer_updates": engine.updates,
+                  "scheduler_steps": engine.scheduler_steps}
+        history.append(record)
+        if objective < best - config.min_delta:
+            best, best_epoch = objective, epoch
+            engine.save(out / "best.pt", {"epoch": epoch, "validation_loss": best, "registration": registration})
+        write_rows(out / "history.csv", history)
+        print(json.dumps(record), flush=True)
+        if config.patience is not None and epoch - best_epoch >= config.patience:
+            break
+    engine.save(out / "last.pt", {"epoch": epoch, "registration": registration})
+    result = {"epochs_run": epoch, "best_epoch": best_epoch, "validation_loss": best,
+              "selection": "genuine validation ELBO only", "updates": engine.updates,
+              "complete_epochs": True, "training_unit": "clip", "coverage": registration["coverage"]}
+    write_json(out / "completion.json", result)
+    return result
+
+
+def predict_video(engine, saved, checkpoint, manifest, out, split, features, metadata):
+    if features is None or metadata is None:
+        raise ValueError("Temporal scoring requires --features and --metadata")
+    config = engine.config
+    values, contract = feature_contract(features, metadata, manifest, config)
+    trained = saved.get("registration", {}).get("feature_contract", {})
+    for key in ("checkpoint_sha256", "normalization", "feature_unit", "dimension", "temporal_reduction"):
+        if contract.get(key) != trained.get(key):
+            raise ValueError("Scoring GenD contract differs from training: " + key)
+    rows = [r for r in read_manifest(manifest) if r["split"] == split]
+    dataset = VideoObservations(rows, config, values, require_targets=False)
+    records, scores, samples = dataset.records(), [], []
+    out = new_directory(out)
+    for x, _, indices in DataLoader(dataset, batch_size=config.batch_size, shuffle=False, drop_last=False):
+        result = engine.predict(x, return_draws=True)
+        samples.extend(result.pop("draws").T.numpy())
+        for j, index in enumerate(indices.tolist()):
+            scores.append(dict(records[index], **{k: float(v[j]) for k, v in result.items()}))
+    write_rows(out / "clip_scores.csv", scores)
+    np.savez(out / "clip_predictions.npz", sample_ids=np.asarray([r["sample_id"] for r in scores], dtype=str),
+             weight_draw_outputs=np.stack(samples))
+    groups = OrderedDict()
+    for row in scores:
+        groups.setdefault(row["video_id"], []).append(row)
+    videos = []
+    for video, clips in groups.items():
+        worst = min(clips, key=lambda r: r["genuine_score"])
+        record = {"sample_id": video, "video_id": video, "source_id": worst["source_id"],
+                       "split": split, "label": worst["label"], "score_unit": "video", "clips": len(clips),
+                       "genuine_score": worst["genuine_score"], "most_anomalous_clip": worst["sample_id"],
+                       "aggregation": "minimum clip genuine_score"}
+        for key in ("dataset", "method", "engine", "manipulation", "condition", "condition_value"):
+            if key in worst:
+                record[key] = worst[key]
+        videos.append(record)
+    write_rows(out / "video_scores.csv", videos)
+    write_json(out / "scoring.json", {"checkpoint_sha256": sha256(checkpoint), "config": config.to_dict(),
+                                     "split": split, "score_units": ["clip", "video"],
+                                     "videos": len(videos), "clips": len(scores), "coverage": dataset.coverage,
+                                     "video_rule": "minimum clip genuine_score, fixed before evaluation",
+                                     "high_score": "real", "mc_expectation_axis": "weight_draws_only",
+                                     "note": "Video minimum depends on clip count; set a manual video threshold using validation and report coverage"})
+    return videos
+----------------------------------------------------------------------------------------------------
+文件结束：leyva_bnn/video_workflows.py
+====================================================================================================
+
+11 完整GenD到TCN到BNN的像素输入推理
+原文件：E:\PhD\预训练分类头+贝叶斯网络\GenD_anomaly_detector+BNN\leyva_bnn\pipeline.py
+SHA256：3de31266be3977596059b1c0986c6bcd1d231c9cd5b88b615a6097878793dbed
+----------------------------------------------------------------------------------------------------
+"""Fine-tuned GenD -> optional temporal encoder -> Bayesian head inference."""
+import torch
+from torch import nn
+
+from .engine import Engine
+from .gend import FineTunedGenD
+
+
+class GenDWithBNN(nn.Module):
+    """Input B,T,3,H,W -> features B,T,1024 and frame B,T or clip B scores.
+
+    The encoder remains frozen. MC expectation is over WEIGHTS, never over T.
+    Temporal mode is loaded from the trained checkpoint, never inferred at runtime.
+    Inputs must use the checkpoint encoder's preprocessing.
+    """
+
+    def __init__(self, gend_checkpoint, bnn_checkpoint, device="cpu", expected_gend_sha256=None):
+        super().__init__()
+        self.device = torch.device(device)
+        self.gend = FineTunedGenD(gend_checkpoint, expected_gend_sha256).to(self.device)
+        self.engine, metadata = Engine.load(bnn_checkpoint, device)
+        self.bnn = self.engine.detector
+        if self.engine.config.architecture != "gend_features":
+            raise ValueError("Combined pipeline needs a GenD-feature BNN, not the small paper CNN")
+        contract = metadata.get("registration", {}).get("feature_contract", {})
+        if contract.get("checkpoint_sha256") != self.gend.provenance["checkpoint_sha256"]:
+            raise ValueError("BNN was trained using a different GenD checkpoint")
+        if contract.get("temporal_reduction") != "none":
+            raise ValueError("BNN contract does not preserve individual frames")
+        self.normalization = self.engine.config.feature_normalization
+        self.eval()
+
+    @torch.no_grad()
+    def forward(self, frames, draws=None):
+        if frames.ndim != 5 or frames.shape[2] != 3 or min(frames.shape[:2]) < 1:
+            raise ValueError("Expected nonempty BxTx3xHxW preprocessed frames")
+        batch, time = frames.shape[:2]
+        sequence_model = self.engine.config.temporal_model != "none"
+        if sequence_model and time != self.engine.config.sequence_length:
+            raise ValueError("Temporal model requires exactly sequence_length frames per clip")
+        flat = frames.reshape(batch * time, *frames.shape[2:]).to(self.device)
+        features = self.gend(flat, self.normalization)
+        inputs = features.reshape(batch, time, 1024) if sequence_model else features
+        prediction = self.engine.predict(inputs, draws=draws, return_draws=True)
+        shape = (batch,) if sequence_model else (batch, time)
+        result = {k: v.reshape(*shape) for k, v in prediction.items() if k != "draws"}
+        result["features"] = features.cpu().reshape(batch, time, 1024)
+        result["weight_draw_outputs"] = prediction["draws"].reshape(-1, *shape)
+        return result
+----------------------------------------------------------------------------------------------------
+文件结束：leyva_bnn/pipeline.py
+====================================================================================================
+
+12 mAP计算和分生成器结果表
+原文件：E:\PhD\预训练分类头+贝叶斯网络\GenD_anomaly_detector+BNN\leyva_bnn\metrics.py
+SHA256：2b426db014f4f90088e3d5262f092f2241c464b1c663377781da66718f2920db
+----------------------------------------------------------------------------------------------------
+"""Paper-facing mAP reports; explicit convention where author materials are silent."""
+import csv
+import json
+from collections import defaultdict
+from pathlib import Path
+import numpy as np
+from sklearn.metrics import average_precision_score, precision_recall_curve, roc_auc_score
+from .data import sha256
+from .workflows import new_directory, write_json, write_rows
+
+MAP_DEFINITION = "macro mean of sklearn AP(real=1, score=g) and AP(fake=1, score=-g), using continuous scores"
+PAPER_LIMIT = "Paper Tables 2/3 report mAp but do not specify the averaging formula; supplied author scripts contain no AP implementation. This convention is declared, not confirmed identical."
+
+
+def read_scores(path):
+    with Path(path).open(encoding="utf-8-sig", newline="") as stream:
+        rows = list(csv.DictReader(stream))
+    if not rows or any(r.get("label") not in ("real", "fake") for r in rows):
+        raise ValueError("Scores need explicit real/fake labels")
+    if len({r.get("split") for r in rows}) != 1 or rows[0].get("split") not in ("validation", "test"):
+        raise ValueError("Scores must contain exactly one validation or test split")
+    units = {r.get("score_unit") for r in rows}
+    if len(units) != 1 or not units.issubset({"frame", "clip", "video"}):
+        raise ValueError("Scores require a single explicit score unit")
+    if rows[0]["score_unit"] == "video" and len({r["video_id"] for r in rows}) != len(rows):
+        raise ValueError("Video scores require exactly one row per video")
+    if not np.isfinite([float(r["genuine_score"]) for r in rows]).all():
+        raise ValueError("Nonfinite score")
+    return rows
+
+
+def ap_summary(rows):
+    labels = np.asarray([int(r["label"] == "fake") for r in rows])
+    scores = np.asarray([float(r["genuine_score"]) for r in rows])
+    if len(set(labels.tolist())) != 2:
+        raise ValueError("mAP evaluation requires both real and fake observations")
+    real = float(average_precision_score(1-labels, scores))
+    fake = float(average_precision_score(labels, -scores))
+    return {"mAP": (real+fake)/2, "mAP_components": {"AP_real": real, "AP_fake": fake},
+            "observations": len(rows), "real": int((labels == 0).sum()), "fake": int(labels.sum())}
+
+
+def generator(row):
+    return next((row.get(k) for k in ("method", "engine", "manipulation") if row.get(k)), "unspecified")
+
+
+def paper_rows(rows, method_label="model", train_fraction=None):
+    buckets = defaultdict(list)
+    for r in rows:
+        buckets[(r.get("dataset") or "unspecified", r.get("condition") or "clean",
+                 r.get("condition_value") or "")].append(r)
+    table = []
+    for (dataset, condition, severity), members in sorted(buckets.items()):
+        reals = [r for r in members if r["label"] == "real"]
+        groups = defaultdict(list)
+        for r in members:
+            if r["label"] == "fake":
+                groups[generator(r)].append(r)
+        for name, fakes in sorted(groups.items()):
+            if not reals:
+                raise ValueError("Each dataset/condition needs its own real reference scores")
+            stat = ap_summary(reals + fakes)
+            table.append({"Method": method_label, "Dataset": dataset, "Synthesizer": name,
+                          "Training_fraction": "" if train_fraction is None else train_fraction,
+                          "Condition": condition, "Severity": severity, "mAP": stat["mAP"],
+                          "Real": stat["real"], "Fake": stat["fake"], "Score_unit": rows[0]["score_unit"]})
+    return table
+
+
+def evaluate(scores, out, decision=None, method_label="model", train_fraction=None, diagnostics=False):
+    rows = read_scores(scores)
+    result = ap_summary(rows)
+    unit = rows[0]["score_unit"]
+    if train_fraction is not None and not 0 < train_fraction <= 1:
+        raise ValueError("train_fraction records an actual fraction in (0,1]; it does not resplit data")
+    result.update(score_unit=unit, split=rows[0]["split"], videos=len({r["video_id"] for r in rows}),
+                  primary_metric="mAP", mAP_definition=MAP_DEFINITION, paper_alignment_limit=PAPER_LIMIT,
+                  method_label=method_label, train_fraction=train_fraction, scores_sha256=sha256(scores))
+    result[{"frame": "frames", "clip": "clips", "video": "video_observations"}[unit]] = len(rows)
+    rule = None
+    if decision is not None:
+        rule = json.loads(Path(decision).read_text(encoding="utf-8-sig"))
+        if (rule.get("selection") != "manual_validation_inspection" or rule.get("selection_split") != "validation"
+                or rule.get("high_score") != "real" or rule.get("fake_rule") != "genuine_score < threshold"
+                or rule.get("score_unit") != unit):
+            raise ValueError("Threshold provenance/orientation/unit mismatch")
+        if not np.isfinite(float(rule["threshold"])):
+            raise ValueError("Invalid threshold")
+        sidecar = Path(scores).parent/"scoring.json"
+        if sidecar.exists() and rule.get("checkpoint_sha256"):
+            current = json.loads(sidecar.read_text(encoding="utf-8-sig")).get("checkpoint_sha256")
+            if current != rule["checkpoint_sha256"]:
+                raise ValueError("Threshold belongs to a different checkpoint")
+        result["manual_threshold"] = rule["threshold"]
+    table = paper_rows(rows, method_label, train_fraction)
+    result["per_synthesizer"] = table
+    out = new_directory(out)
+    write_rows(out/"paper_table.csv", table)
+    write_rows(out/"scored_observations.csv", rows)
+    # AP uses continuous scores, never thresholded predictions.
+    for name in ("real", "fake"):
+        y = np.asarray([int(r["label"] == name) for r in rows])
+        g = np.asarray([float(r["genuine_score"]) for r in rows]) * (1 if name == "real" else -1)
+        p, recall, thresholds = precision_recall_curve(y, g)
+        write_rows(out/("pr_"+name+".csv"), [{"precision": float(pp), "recall": float(rr),
+                   "threshold": float(thresholds[i]) if i < len(thresholds) else ""}
+                   for i, (pp, rr) in enumerate(zip(p, recall))])
+    if rule is not None:
+        write_rows(out/"threshold_predictions.csv", [dict(r, predicted_label=("fake" if
+                   float(r["genuine_score"]) < float(rule["threshold"]) else "real")) for r in rows])
+    if diagnostics:
+        y = np.asarray([int(r["label"] == "fake") for r in rows])
+        g = np.asarray([float(r["genuine_score"]) for r in rows])
+        extra = {"note": "Optional diagnostics, not the paper primary table", "AUROC_fake": float(roc_auc_score(y, -g))}
+        if rule is not None:
+            detected = g < float(rule["threshold"])
+            extra.update(accuracy=float((detected == y).mean()), real_fpr=float(detected[y == 0].mean()),
+                         fake_tpr=float(detected[y == 1].mean()))
+        write_json(out/"diagnostics.json", extra)
+    write_json(out/"metrics.json", result)
+    from .reporting import render_score_plots, render_report
+    render_score_plots(rows, out)
+    render_report(result, table, out)
+    return result
+----------------------------------------------------------------------------------------------------
+文件结束：leyva_bnn/metrics.py
+====================================================================================================
+
+13 分布图、HTML报告及后处理比较图
+原文件：E:\PhD\预训练分类头+贝叶斯网络\GenD_anomaly_detector+BNN\leyva_bnn\reporting.py
+SHA256：612dbf1d0b54df758193aa228bd2e19b0d0ccd3a44528c33ee90545afd2fc6b9
+----------------------------------------------------------------------------------------------------
+"""Paper-style posterior visualization and mAP tables, with explicit caveats."""
+import html
+import json
+from collections import OrderedDict
+from pathlib import Path
+import numpy as np
+from .metrics import generator, read_scores
+from .workflows import new_directory, write_json, write_rows
+
+
+def render_score_plots(rows, out):
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    plt.rcParams["font.sans-serif"] = ["Microsoft YaHei", "DejaVu Sans"]
+    plt.rcParams["axes.unicode_minus"] = False
+    groups = OrderedDict()
+    for r in rows:
+        key = (r.get("dataset") or "unspecified") + " / " + ("Real" if r["label"] == "real" else generator(r))
+        groups.setdefault(key, []).append(float(r["genuine_score"]))
+    statistics = []
+    fig, axis = plt.subplots(figsize=(9, 5))
+    all_values = np.asarray([float(r["genuine_score"]) for r in rows])
+    for name, values in groups.items():
+        v = np.asarray(values)
+        step = max(1, int(np.ceil(len(v)/10000)))
+        idx = np.arange(0, len(v), step)
+        axis.scatter(idx+1, v[idx], s=5, alpha=.5, label=name)
+        statistics.append({"group": name, "count": len(v), "mean": float(v.mean()),
+                           "score_std": float(v.std()), "min": float(v.min()),
+                           "q05": float(np.quantile(v, .05)), "median": float(np.median(v)),
+                           "q95": float(np.quantile(v, .95)), "max": float(v.max()), "plotted": len(idx)})
+    axis.set_xscale("log")
+    if np.all(all_values > 0):
+        axis.set_yscale("log")
+    axis.set_xlabel("Sample index within group (file order)")
+    axis.set_ylabel("Posterior predictive mean (raw network score)")
+    axis.set_title(rows[0]["split"] + " score distribution; unit=" + rows[0]["score_unit"])
+    axis.legend(fontsize=8)
+    fig.tight_layout()
+    fig.savefig(str(out/"posterior_scores.png"), dpi=150)
+    plt.close(fig)
+    fig, axis = plt.subplots(figsize=(9, 5))
+    bins = np.histogram_bin_edges(all_values, bins=min(40, max(5, int(np.sqrt(len(all_values))))))
+    for name, values in groups.items():
+        axis.hist(values, bins=bins, density=True, histtype="step", linewidth=1.5, label=name)
+    axis.set_xlabel("Raw network score (higher = real)")
+    axis.set_ylabel("Density")
+    axis.legend(fontsize=8)
+    fig.tight_layout()
+    fig.savefig(str(out/"score_histogram.png"), dpi=150)
+    plt.close(fig)
+    write_rows(out/"score_statistics.csv", statistics)
+
+
+def plot_scores(scores, out):
+    rows = read_scores(scores)
+    out = new_directory(out)
+    render_score_plots(rows, out)
+    result = {"split": rows[0]["split"], "score_unit": rows[0]["score_unit"], "samples": len(rows),
+              "threshold_selected": False, "score_transform": "none",
+              "purpose": "Inspect validation scores, then explicitly set a manual threshold"}
+    write_json(out/"plot_metadata.json", result)
+    return result
+
+
+def render_report(result, table, out):
+    esc = lambda x: html.escape(str(x))
+    headings = ["Method", "Dataset", "Synthesizer", "Training_fraction", "Condition", "Severity", "mAP", "Real", "Fake", "Score_unit"]
+    body = "".join("<tr>" + "".join("<td>"+esc("{:.4f}".format(r[k]) if k == "mAP" else r[k])+"</td>" for k in headings)+"</tr>" for r in table)
+    content = '<!doctype html><meta charset="utf-8"><title>Leyva-style experiment report</title>'
+    content += '<style>body{font-family:Arial,sans-serif;max-width:1100px;margin:32px auto;line-height:1.6}table{border-collapse:collapse}td,th{border:1px solid #bbb;padding:8px}img{max-width:100%}</style>'
+    content += '<h1>Leyva-style experiment report</h1><p>Split: '+esc(result["split"])+'. Unit: '+esc(result["score_unit"])+'. Overall mAP: '+esc("{:.4f}".format(result["mAP"]))+'</p>'
+    content += '<p>'+esc(result["mAP_definition"])+'. '+esc(result["paper_alignment_limit"])+'</p>'
+    content += '<p>Continuous scores determine AP/mAP; a manual threshold only determines hard labels. Raw scores are not P(real).</p>'
+    content += '<table><tr>'+''.join('<th>'+esc(k)+'</th>' for k in headings)+'</tr>'+body+'</table>'
+    content += '<h2>Score distributions</h2><img src="posterior_scores.png"><img src="score_histogram.png">'
+    if "manual_threshold" in result:
+        content += '<p>Manual validation threshold: '+esc(result["manual_threshold"])+'. score &lt; threshold means fake.</p>'
+    (out/"report.html").write_text(content, encoding="utf-8")
+
+
+def compare_results(results, out):
+    """Collect actual per-generator/fraction/condition mAP rows, never invent runs."""
+    tables, definitions, units = [], set(), set()
+    for path in results:
+        record = json.loads(Path(path).read_text(encoding="utf-8-sig"))
+        definitions.add(record["mAP_definition"])
+        units.add(record["score_unit"])
+        tables.extend(record["per_synthesizer"])
+    if len(definitions) != 1 or len(units) != 1 or not tables:
+        raise ValueError("Compare only a common mAP definition and score unit")
+    keys = [tuple(str(r[k]) for k in ("Method", "Dataset", "Synthesizer", "Training_fraction", "Condition", "Severity")) for r in tables]
+    if len(set(keys)) != len(keys):
+        raise ValueError("Duplicate result cell; give runs distinct method labels")
+    out = new_directory(out)
+    write_rows(out/"paper_comparison.csv", tables)
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    fig, axes = plt.subplots(1, 3, figsize=(13, 4))
+    for ax, family, xlabel in zip(axes, ("blur", "jpeg", "resize"), ("Gaussian radius (pixels)", "JPEG quality (1-100)", "Resize factor")):
+        groups = OrderedDict()
+        for r in tables:
+            if r["Condition"] == family:
+                key = (r["Method"], r["Dataset"], r["Synthesizer"], str(r["Training_fraction"]))
+                groups.setdefault(key, []).append((float(r["Severity"]), float(r["mAP"])))
+        for key, values in groups.items():
+            values = sorted(values)
+            ax.plot([v[0] for v in values], [v[1] for v in values], marker="o", label=" / ".join(key[:3]))
+        ax.set(xlabel=xlabel, ylabel="mAP", ylim=(0, 1))
+        ax.grid(alpha=.3)
+        if groups:
+            ax.legend(fontsize=6)
+        else:
+            ax.text(.5, .5, "No measured runs", ha="center", transform=ax.transAxes)
+    fig.tight_layout()
+    fig.savefig(str(out/"postprocessing_mAP.png"), dpi=150)
+    plt.close(fig)
+    return {"rows": len(tables), "score_unit": next(iter(units)), "source_results": list(results)}
+----------------------------------------------------------------------------------------------------
+文件结束：leyva_bnn/reporting.py
+====================================================================================================
+
+14 依赖和包初始化
+原文件：E:\PhD\预训练分类头+贝叶斯网络\GenD_anomaly_detector+BNN\requirements.txt
+SHA256：0efc4b7dea5ea71b22f10681ef06c0a26bbcaf322cfd58acca8cd3f9e64071ec
+----------------------------------------------------------------------------------------------------
+torch>=1.13
+pyro-ppl>=1.8.6
+numpy>=1.21
+Pillow>=8
+scikit-learn>=1.0
+matplotlib>=3.3
+----------------------------------------------------------------------------------------------------
+文件结束：requirements.txt
+====================================================================================================
+
+14 依赖和包初始化
+原文件：E:\PhD\预训练分类头+贝叶斯网络\GenD_anomaly_detector+BNN\requirements-gend.txt
+SHA256：12013b0bbbead6b61c8e462a1ef4562e9ded0f34aa3e65800132800831a88414
+----------------------------------------------------------------------------------------------------
+# Use the existing successful GenD environment (Python >=3.10) for feature extraction.
+# No official/HuggingFace weights are downloaded by this project's loader.
+-r requirements.txt
+timm
+torchvision
+----------------------------------------------------------------------------------------------------
+文件结束：requirements-gend.txt
+====================================================================================================
+
+14 依赖和包初始化
+原文件：E:\PhD\预训练分类头+贝叶斯网络\GenD_anomaly_detector+BNN\leyva_bnn\__init__.py
+SHA256：5978a9e8e721bcf3645804e83d2097eda54cc460cd1aa3a47d5ff9053ac5c721
+----------------------------------------------------------------------------------------------------
+"""Auditable Leyva-style Bayesian heads; no SVDD objective."""
+
+__version__ = "0.1.0"
+----------------------------------------------------------------------------------------------------
+文件结束：leyva_bnn/__init__.py
+====================================================================================================
+
+15 验证脚本与测试源码
+原文件：E:\PhD\预训练分类头+贝叶斯网络\GenD_anomaly_detector+BNN\scripts\verify_project.py
+SHA256：38c55712307b1369188fad3285deca60670d8b242de7c7e57c01f84636e3951b
+----------------------------------------------------------------------------------------------------
+"""CPU verification; synthetic data only, no real training or final-test access."""
+import json
+import sys
+import time
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+if __name__ == "__main__":
+    started = time.time()
+    suite = unittest.defaultTestLoader.discover(str(ROOT/"tests"), pattern="test_*.py")
+    result = unittest.TextTestRunner(verbosity=2).run(suite)
+    report = {"tests_run": result.testsRun, "failures": len(result.failures), "errors": len(result.errors),
+              "skipped": len(result.skipped), "passed": result.wasSuccessful(), "device": "CPU",
+              "seconds": time.time()-started, "real_dataset_training": False, "final_test_read": False}
+    (ROOT/"work").mkdir(exist_ok=True)
+    (ROOT/"work"/"verification.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+    raise SystemExit(0 if result.wasSuccessful() else 1)
+----------------------------------------------------------------------------------------------------
+文件结束：scripts/verify_project.py
+====================================================================================================
+
+15 验证脚本与测试源码
+原文件：E:\PhD\预训练分类头+贝叶斯网络\GenD_anomaly_detector+BNN\scripts\audit_sources.py
+SHA256：2a000a6e4c41b2c11d780ee9d9b3cd3358cdff008f0854c17f340c77787cb1f4
+----------------------------------------------------------------------------------------------------
+"""Read-only inventory of the exact paper and all supplied author Python files."""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+
+
+def digest(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--author-root", type=Path, required=True)
+    parser.add_argument("--paper", type=Path, required=True)
+    parser.add_argument("--out", type=Path, required=True)
+    args = parser.parse_args()
+    records = []
+    candidates = sorted(args.author_root.rglob("*.py")) + sorted(args.author_root.glob("*.sh"))
+    for path in candidates:
+        if any(part in (".git", "__pycache__", ".ipynb_checkpoints") for part in path.parts):
+            continue
+        lines = path.read_text(encoding="utf-8-sig").splitlines()
+        keys = ("def model(", "def guide(", "class BCNN", "SVI(", "obs=", "obs =",
+                "svi.step", "ExponentialLR", "torch.prod", "torch.mean", "Model = BCNN")
+        records.append({"file": path.relative_to(args.author_root).as_posix(), "sha256": digest(path),
+                        "bytes": path.stat().st_size,
+                        "relevant_lines": [{"line": i, "text": line.strip(),
+                                            "commented": line.lstrip().startswith("#")}
+                                           for i, line in enumerate(lines, 1) if any(k in line for k in keys)]})
+    result = {"paper": {"filename": args.paper.name, "sha256": digest(args.paper)},
+              "author_files": records,
+              "note": "Inventory records active/commented text, not proof that the supplied version produced published results"}
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+if __name__ == "__main__":
+    main()
+----------------------------------------------------------------------------------------------------
+文件结束：scripts/audit_sources.py
+====================================================================================================
+
+15 验证脚本与测试源码
+原文件：E:\PhD\预训练分类头+贝叶斯网络\GenD_anomaly_detector+BNN\tests\test_rebuild.py
+SHA256：979651e6f3d04e36e22317d27f1c15be67562d4a3822e1545b375276c74a3106
+----------------------------------------------------------------------------------------------------
+import ast
+import copy
+import csv
+import gc
+import json
+import math
+import tempfile
+import types
+import unittest
+from unittest.mock import patch, Mock
+from dataclasses import replace
+from pathlib import Path
+
+import numpy as np
+import pyro
+import torch
+from torch import nn
+
+from leyva_bnn.config import Config
+from leyva_bnn.data import read_manifest, sha256
+from leyva_bnn.engine import Engine
+from leyva_bnn.models import FineToCoarse
+from leyva_bnn.workflows import set_threshold, predict, train, write_json, write_rows
+
+
+def small_config(**overrides):
+    values = dict(target_value=1.0, assumption_note="SYNTHETIC TEST ONLY: explicit y=1, unit precisions",
+                  batch_size=2, epochs=2, prediction_draws=3)
+    values.update(overrides)
+    return Config(**values)
+
+
+class RebuildTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        torch.set_num_threads(2)
+
+    def tearDown(self):
+        pyro.clear_param_store()
+        gc.collect()
+
+    def test_missing_target_and_assumption_rejected(self):
+        with self.assertRaisesRegex(ValueError, "target_value"):
+            Config().validate(training=True)
+        with self.assertRaisesRegex(ValueError, "assumption_note"):
+            Config(target_value=1).validate(training=True)
+        with self.assertRaises(ValueError):
+            small_config(output_dim=128).validate()
+
+    def test_both_paper_encoder_layouts_have_correct_shape(self):
+        for layout in ("author_stable", "paper_table1"):
+            model = FineToCoarse(layout).eval()
+            with torch.no_grad():
+                result = model(torch.randn(1, 3, 224, 224))
+            self.assertEqual(tuple(result.shape), (1, 15488))
+
+    def test_author_stable_forward_equivalence(self):
+        source = Path(r"E:\PhD\BCN_SD\BayesianConvolutionalNetwork\LIB_BCNN_stable.py")
+        if not source.exists():
+            self.skipTest("Author's local source is not on this machine")
+        text = source.read_text(encoding="utf-8-sig")
+        # Older local test Python cannot parse the author's unrelated := training loop.
+        text = text[text.index("class BCNN(torch.nn.Module)"):text.index("def model(")]
+        tree = ast.parse(text)
+        klass = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "BCNN")
+        namespace = {"torch": torch}
+        # Execute only the class definition, never the author's imports/training entry points.
+        module = ast.parse("pass")
+        module.body = [klass]
+        exec(compile(ast.fix_missing_locations(module), str(source), "exec"), namespace)
+        reference = namespace["BCNN"](15488, 512, 1).eval()
+        engine = Engine(small_config(architecture="paper_cnn", input_dim=15488))
+        engine.detector.eval()
+        for name in ("conv1", "conv2", "conv3"):
+            getattr(engine.detector.encoder, name).load_state_dict(getattr(reference, name).state_dict())
+        engine.detector.encoder.bn.load_state_dict(reference.bn1.state_dict())
+        weights = {"fc1_weight": reference.fc1.weight, "fc1_bias": reference.fc1.bias,
+                   "out_weight": reference.out.weight, "out_bias": reference.out.bias}
+        image = torch.randn(1, 3, 224, 224)
+        with torch.no_grad():
+            actual = engine.detector.head(engine.detector.encode(image), weights)
+            expected = reference(image).squeeze(-1)
+        torch.testing.assert_close(actual, expected)
+
+    def test_elbo_equals_trace_log_prob_and_observation_is_used(self):
+        engine = Engine(small_config())
+        engine.detector.eval()
+        x, y = torch.randn(2, 1024) * .001, torch.ones(2)
+        actual = engine.evaluate_loss(x, y, seed=55)
+        with engine.active(), torch.random.fork_rng(devices=[]):
+            torch.manual_seed(55)
+            guide_trace = pyro.poutine.trace(engine.detector.guide).get_trace(x, y)
+            model_trace = pyro.poutine.trace(pyro.poutine.replay(engine.detector.model, trace=guide_trace)).get_trace(x, y)
+            expected = guide_trace.log_prob_sum() - model_trace.log_prob_sum()
+            self.assertTrue(model_trace.nodes["obs"]["is_observed"])
+            sites = {k for k, v in guide_trace.nodes.items() if v["type"] == "sample"}
+            self.assertEqual(sites, {"fc1_weight", "fc1_bias", "out_weight", "out_bias"})
+        self.assertAlmostEqual(actual / float(expected), 1.0, places=5)
+        changed_target = engine.evaluate_loss(x, y+100, seed=55)
+        changed_input = engine.evaluate_loss(x+1, y, seed=55)
+        self.assertNotEqual(actual, changed_target)
+        self.assertNotEqual(actual, changed_input)
+
+    def test_sgd_updates_distribution_and_validation_does_not_update(self):
+        engine = Engine(small_config())
+        before = {k: v.detach().clone() for k, v in engine.detector.head.named_parameters()}
+        x, y = torch.randn(2, 1024) * .001, torch.ones(2)
+        engine.step(x, y)
+        after = dict(engine.detector.head.named_parameters())
+        self.assertTrue(any(not torch.equal(before[k], v) for k, v in after.items() if "means" in k))
+        self.assertTrue(any(not torch.equal(before[k], v) for k, v in after.items() if "rhos" in k))
+        snapshot = copy.deepcopy(engine.detector.state_dict())
+        updates = engine.updates
+        engine.evaluate_loss(x, y)
+        engine.predict(x)
+        self.assertEqual(engine.updates, updates)
+        for k, v in engine.detector.state_dict().items():
+            torch.testing.assert_close(v, snapshot[k], rtol=0, atol=0)
+        self.assertAlmostEqual(engine.learning_rates()[0], .001)
+        engine.finish_epoch(1)
+        self.assertAlmostEqual(engine.learning_rates()[0], .0001)
+
+    def test_cnn_receives_data_likelihood_gradient(self):
+        engine = Engine(small_config(architecture="paper_cnn", layout="paper_table1", input_dim=15488))
+        engine.detector.eval()
+        x, y = torch.randn(1, 3, 224, 224), torch.ones(1)
+        with engine.active():
+            value = engine.elbo.loss_and_grads(engine.detector.model, engine.detector.guide, x, y)
+        grad = engine.detector.encoder.conv1.weight.grad
+        self.assertTrue(math.isfinite(value))
+        self.assertIsNotNone(grad)
+        self.assertTrue(torch.isfinite(grad).all())
+        self.assertGreater(float(grad.abs().sum()), 0)
+
+    def test_dataset_plate_scales_only_likelihood(self):
+        engine = Engine(small_config(loss_scaling="dataset_plate"))
+        x, y = torch.randn(2, 1024)*.001, torch.ones(2)
+        engine.detector.eval()
+        with engine.active():
+            trace = pyro.poutine.trace(engine.detector.model).get_trace(x, y, 10, torch.tensor([2, 7]))
+        self.assertEqual(float(trace.nodes["obs"]["scale"]), 5)
+        self.assertEqual(float(trace.nodes["fc1_weight"]["scale"]), 1)
+
+    def test_checkpoint_roundtrip_and_identical_draws_across_batches(self):
+        engine = Engine(small_config())
+        x = torch.randn(4, 1024)*.001
+        engine.step(x, torch.ones(4))
+        whole = engine.predict(x, seed=17)
+        parts = [engine.predict(part, seed=17) for part in x.split(2)]
+        torch.testing.assert_close(whole["posterior_mean"], torch.cat([p["posterior_mean"] for p in parts]),
+                                   rtol=1e-4, atol=1e-4)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)/"model.pt"
+            engine.save(path, {"test": True})
+            restored, metadata = Engine.load(path)
+            self.assertTrue(metadata["test"])
+            torch.testing.assert_close(restored.predict(x, seed=17)["genuine_score"], whole["genuine_score"],
+                                       rtol=0, atol=0)
+            self.assertEqual(restored.updates, 1)
+            torch.manual_seed(44)
+            engine.step(x, torch.ones(4))
+            torch.manual_seed(44)
+            restored.step(x, torch.ones(4))
+            torch.testing.assert_close(engine.detector.head.means["fc1_weight"],
+                                       restored.detector.head.means["fc1_weight"], rtol=0, atol=0)
+
+    def test_manifest_rejects_fake_fitting_and_source_leakage(self):
+        row = dict(sample_id="a", source_id="source", video_id="v", split="train", label="fake")
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)/"manifest.csv"
+            write_rows(path, [row])
+            with self.assertRaisesRegex(ValueError, "Only real"):
+                read_manifest(path)
+            row["label"] = "real"
+            write_rows(path, [row, dict(row, sample_id="b", video_id="w", split="validation")])
+            with self.assertRaisesRegex(ValueError, "crosses"):
+                read_manifest(path)
+
+    def test_finetuned_loader_is_strict_frozen_and_never_downloads(self):
+        from leyva_bnn.gend import FineTunedGenD
+
+        class FakePE(nn.Module):
+            num_features = 1024
+
+            def __init__(self):
+                super().__init__()
+                self.linear = nn.Linear(3, 1024)
+                self.head = nn.Identity()
+
+            def forward(self, x):
+                return self.linear(x.mean(dim=(2, 3)))
+
+        reference = FakePE()
+        factory = Mock(side_effect=lambda *a, **k: FakePE())
+        fake_timm = types.SimpleNamespace(create_model=factory, data=types.SimpleNamespace(
+            resolve_model_data_config=lambda model: {},
+            create_transform=lambda **kw: (lambda image: torch.ones(3, 224, 224))))
+        modules = {"timm": fake_timm, "timm.models": types.ModuleType("timm.models"),
+                   "timm.models.eva": types.SimpleNamespace(Eva=FakePE)}
+        with tempfile.TemporaryDirectory() as tmp, patch.dict("sys.modules", modules):
+            path = Path(tmp)/"finetuned.ckpt"
+            torch.save({"state_dict": {"feature_extractor.backbone."+k: v for k, v in reference.state_dict().items()}}, str(path))
+            encoder = FineTunedGenD(path, sha256(path))
+            self.assertFalse(any(p.requires_grad for p in encoder.parameters()))
+            encoder.train(True)
+            self.assertFalse(encoder.training)
+            self.assertEqual(factory.call_args[1]["pretrained"], False)
+            self.assertTrue(factory.call_args[1]["dynamic_img_size"])
+            x = torch.ones(2, 3, 224, 224)
+            torch.testing.assert_close(encoder(x), reference(x))
+            self.assertFalse(encoder(x).requires_grad)
+            self.assertIn("GenD_anomaly_detector+BNN", encoder.encoder.forward.__func__.__code__.co_filename)
+            self.assertIn("third_party", encoder.encoder.forward.__func__.__code__.co_filename)
+            with self.assertRaisesRegex(ValueError, "hash mismatch"):
+                FineTunedGenD(path, "wrong")
+            from leyva_bnn.pipeline import GenDWithBNN
+            bnn = Engine(small_config())
+            head = Path(tmp)/"bnn.pt"
+            bnn.save(head, {"registration": {"feature_contract": {
+                "checkpoint_sha256": sha256(path), "temporal_reduction": "none"}}})
+            complete = GenDWithBNN(path, head)
+            frames = torch.zeros(2, 3, 3, 4, 4)
+            frames[:, 1] = 1
+            frames[:, 2] = 2
+            result = complete(frames)
+            self.assertEqual(tuple(result["features"].shape), (2, 3, 1024))
+            self.assertEqual(tuple(result["genuine_score"].shape), (2, 3))
+            self.assertEqual(tuple(result["weight_draw_outputs"].shape), (3, 2, 3))
+            self.assertFalse(torch.equal(result["features"][:, 0], result["features"][:, 1]))
+            temporal = Engine(small_config(temporal_model="tcn", sequence_length=3,
+                                          temporal_channels=4, temporal_blocks=1))
+            temporal_head = Path(tmp)/"tcn.pt"
+            temporal.save(temporal_head, {"registration": {"feature_contract": {
+                "checkpoint_sha256": sha256(path), "temporal_reduction": "none"}}})
+            video_model = GenDWithBNN(path, temporal_head)
+            clip_result = video_model(frames)
+            self.assertEqual(tuple(clip_result["features"].shape), (2, 3, 1024))
+            self.assertEqual(tuple(clip_result["genuine_score"].shape), (2,))
+            self.assertEqual(tuple(clip_result["weight_draw_outputs"].shape), (3, 2))
+            self.assertFalse(any(p.requires_grad for p in video_model.gend.parameters()))
+            with self.assertRaisesRegex(ValueError, "sequence_length"):
+                video_model(frames[:, :2])
+
+    def test_prep_reuses_fixed_units_and_frame_membership(self):
+        import importlib.util
+        script = Path(__file__).resolve().parents[1]/"scripts"/"prepare_previous_manifest.py"
+        spec = importlib.util.spec_from_file_location("prepare_previous", str(script))
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            units = [dict(video_key="HDTF/real/a", source_clip="source-a", label=0, head_role="gradient_fit"),
+                     dict(video_key="HDTF/real/b", source_clip="source-b", label=0, head_role="early_stop")]
+            write_rows(root/"units.csv", units)
+            (root/"frames.txt").write_text("/data/faces/HDTF/real/a/frame_0.png\n/data/faces/HDTF/real/b/frame_0.png\n/data/faces/unused/c/frame.png\n", encoding="utf-8")
+            mod.prepare(root/"units.csv", root/"frames.txt", root/"prepared")
+            rows = read_manifest(root/"prepared"/"manifest.csv")
+            self.assertEqual([r["split"] for r in rows], ["train", "validation"])
+            self.assertTrue(all(r["label"] == "real" for r in rows))
+
+    def test_end_to_end_three_roles_manual_threshold_and_paper_metrics(self):
+        from leyva_bnn.metrics import evaluate
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            roles = ["train"]*3 + ["validation"]*4 + ["test"]*4
+            rows = [dict(sample_id=str(i), source_id="s"+str(i), video_id="v"+str(i),
+                         split=role, label="fake" if i == 6 or i >= 9 else "real", feature_index=i)
+                    for i, role in enumerate(roles)]
+            manifest, array, meta = root/"manifest.csv", root/"features.npy", root/"metadata.json"
+            write_rows(manifest, rows)
+            np.save(str(array), np.random.RandomState(3).normal(0, .001, (len(rows), 1024)).astype(np.float32))
+            write_json(meta, dict(feature_unit="frame", normalization="none", dimension=1024,
+                                  temporal_reduction="none",
+                                  encoder_kind="finetuned_gend", checkpoint_sha256="synthetic-test",
+                                  manifest_sha256=sha256(manifest), features_sha256=sha256(array)))
+            result = train(small_config(), manifest, root/"run", array, meta)
+            self.assertEqual(result["updates"], 4)  # 3 samples -> batches 2+1, repeated twice.
+            with (root/"run"/"history.csv").open(encoding="utf-8-sig", newline="") as stream:
+                history = list(csv.DictReader(stream))
+            self.assertTrue(all(int(r["observations_seen"]) == 3 and int(r["unique_observations_seen"]) == 3
+                                for r in history))
+            predict(root/"run"/"best.pt", manifest, root/"validation", "validation", array, meta)
+            decision = root/"decision.json"
+            set_threshold(root/"validation"/"frame_scores.csv", decision, threshold=0.0)
+            scores = predict(root/"run"/"best.pt", manifest, root/"test", "test", array, meta)
+            self.assertEqual(len(scores), 4)
+            self.assertFalse((root/"test"/"video_scores.csv").exists())
+            self.assertTrue((root/"test"/"frame_sequences.npz").exists())
+            metrics = evaluate(root/"test"/"frame_scores.csv", root/"evaluation", decision)
+            self.assertEqual(metrics["score_unit"], "frame")
+            self.assertEqual(metrics["real"], 2)
+            self.assertEqual(metrics["fake"], 2)
+            self.assertEqual(metrics["primary_metric"], "mAP")
+            self.assertFalse((root/"evaluation"/"diagnostics.json").exists())
+            with self.assertRaises(ValueError):
+                set_threshold(root/"test"/"frame_scores.csv", root/"forbidden.json", 0.0)
+            with self.assertRaises(FileExistsError):
+                train(small_config(), manifest, root/"run", array, meta)
+
+    def test_temporal_layout_preserves_every_frame_and_orders_indices(self):
+        from leyva_bnn.temporal import sequence_layout
+        rows = [dict(sample_id="late", video_id="v", label="real", frame_index=30,
+                     feature_index=0, timestamp_seconds=1.0),
+                dict(sample_id="early", video_id="v", label="real", frame_index=0,
+                     feature_index=1, timestamp_seconds=0.0),
+                dict(sample_id="other", video_id="w", label="fake", frame_index=7,
+                     feature_index=2)]
+        arrays, summaries = sequence_layout(rows)
+        np.testing.assert_array_equal(arrays["offsets"], [0, 2, 3])
+        np.testing.assert_array_equal(arrays["row_indices"], [1, 0, 2])
+        np.testing.assert_array_equal(arrays["feature_indices"], [1, 0, 2])
+        np.testing.assert_array_equal(arrays["frame_indices"], [0, 30, 7])
+        self.assertEqual(len(arrays["sample_ids"]), 3)
+        self.assertTrue(all(s["temporal_reduction"] == "none" for s in summaries))
+        with self.assertRaises(ValueError):
+            small_config(feature_unit="video").validate()
+        with self.assertRaises(ValueError):
+            small_config(temporal_reduction="mean").validate()
+
+    def test_bundled_gend_files_match_original_snapshot(self):
+        root = Path(__file__).resolve().parents[1]
+        provenance = json.loads((root/"third_party/GenD_PROVENANCE.json").read_text())
+        self.assertTrue(provenance["unchanged_copy"])
+        self.assertTrue((root/"third_party/GenD/LICENSE").is_file())
+        for item in provenance["files"]:
+            self.assertEqual(sha256(root/"third_party/GenD"/item["path"]), item["sha256"])
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
+----------------------------------------------------------------------------------------------------
+文件结束：tests/test_rebuild.py
+====================================================================================================
+
+15 验证脚本与测试源码
+原文件：E:\PhD\预训练分类头+贝叶斯网络\GenD_anomaly_detector+BNN\tests\test_video.py
+SHA256：c65a9d61cc23337dedf5655ceb3a1d9c55ed40a5f477eb6bc60eea6adc8cb718
+----------------------------------------------------------------------------------------------------
+"""Synthetic CPU checks for temporal ordering, learning and video-level decisions."""
+import copy
+import csv
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+import numpy as np
+import pyro
+import torch
+
+from leyva_bnn.config import Config
+from leyva_bnn.data import sha256
+from leyva_bnn.engine import Engine
+from leyva_bnn.metrics import evaluate
+from leyva_bnn.temporal_encoder import TemporalEncoder
+from leyva_bnn.video_data import VideoObservations
+from leyva_bnn.workflows import set_threshold, predict, train, write_json, write_rows
+
+
+def config(mode="tcn", **extra):
+    values = dict(temporal_model=mode, target_value=1.0, assumption_note="SYNTHETIC TEST; y=1 unconfirmed",
+                  sequence_length=4, temporal_channels=4, temporal_blocks=2, temporal_dropout=0.0,
+                  epochs=1, batch_size=3, prediction_draws=3, learning_rate=1e-8)
+    values.update(extra)
+    return Config(**values)
+
+
+class VideoTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        torch.set_num_threads(2)
+
+    def tearDown(self):
+        pyro.clear_param_store()
+
+    def test_equal_cnn_tcn_parameters_and_head_initialization_but_different_context(self):
+        cnn, tcn, mean = [Engine(config(mode)) for mode in ("cnn1d", "tcn", "mean")]
+        a, b = cnn.detector.temporal, tcn.detector.temporal
+        self.assertEqual(sum(p.numel() for p in a.parameters()), sum(p.numel() for p in b.parameters()))
+        self.assertEqual(a.dilations, [1, 1])
+        self.assertEqual(b.dilations, [1, 2])
+        self.assertEqual((a.receptive_field, b.receptive_field), (9, 13))
+        for key, value in cnn.detector.head.state_dict().items():
+            torch.testing.assert_close(value, tcn.detector.head.state_dict()[key], rtol=0, atol=0)
+            torch.testing.assert_close(value, mean.detector.head.state_dict()[key], rtol=0, atol=0)
+        for key, value in a.state_dict().items():
+            torch.testing.assert_close(value, b.state_dict()[key], rtol=0, atol=0)
+
+    def test_mean_is_order_invariant_and_temporal_models_respond_to_order(self):
+        x = torch.randn(2, 4, 1024)
+        for mode in ("mean", "cnn1d", "tcn"):
+            torch.manual_seed(17)
+            encoder = TemporalEncoder(config(mode)).eval()
+            before, after = encoder(x), encoder(x[:, [2, 0, 3, 1]])
+            self.assertEqual(tuple(before.shape), (2, 1024))
+            if mode == "mean":
+                torch.testing.assert_close(before, x.mean(1))
+                torch.testing.assert_close(before, after)
+            else:
+                self.assertGreater(float((before-after).abs().max()), 1e-5)
+            with self.assertRaises(ValueError):
+                encoder(x[:, :3])
+
+    def test_temporal_encoder_gets_elbo_gradient_and_is_saved_and_restored(self):
+        engine = Engine(config())
+        x, y = torch.randn(2, 4, 1024) * .001, torch.ones(2)
+        engine.detector.eval()
+        with engine.active():
+            engine.elbo.loss_and_grads(engine.detector.model, engine.detector.guide, x, y)
+        params = dict(engine.detector.temporal.named_parameters())
+        self.assertTrue(any(p.grad is not None and float(p.grad.abs().sum()) > 0 for p in params.values()))
+        before = copy.deepcopy(engine.detector.temporal.state_dict())
+        engine.detector.zero_grad()
+        engine.step(x, y)
+        self.assertTrue(any(not torch.equal(v, engine.detector.temporal.state_dict()[k]) for k, v in before.items()))
+        result = engine.predict(x, return_draws=True)
+        snapshot = copy.deepcopy(engine.detector.state_dict())
+        engine.evaluate_loss(x, y)
+        for k, v in snapshot.items():
+            torch.testing.assert_close(v, engine.detector.state_dict()[k], rtol=0, atol=0)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)/"tcn.pt"
+            engine.save(path)
+            loaded, _ = Engine.load(path)
+            restored = loaded.predict(x, return_draws=True)
+            torch.testing.assert_close(result["draws"], restored["draws"], rtol=0, atol=0)
+            parts = torch.cat([loaded.predict(x[i:i+1], return_draws=True)["draws"] for i in range(2)], dim=1)
+            torch.testing.assert_close(result["draws"], parts, rtol=1e-4, atol=1e-3)
+
+    def test_clip_membership_order_coverage_and_invalid_timing(self):
+        rows = [dict(sample_id=str(i), video_id="v", source_id="s", label="real", split="train",
+                     feature_index=i, frame_index=i*2, timestamp_seconds=i*.1) for i in range(9)]
+        features = np.arange(9*1024, dtype=np.float32).reshape(9, 1024)
+        dataset = VideoObservations(list(reversed(rows)), config(), features)
+        self.assertEqual(len(dataset), 2)
+        self.assertEqual(dataset.coverage["used_frames"], 8)
+        self.assertEqual(dataset.coverage["dropped_frames"], 1)
+        torch.testing.assert_close(dataset[0][0], torch.from_numpy(features[:4]))
+        bad = copy.deepcopy(rows)
+        bad[1]["timestamp_seconds"] = .11
+        with self.assertRaisesRegex(ValueError, "Irregular"):
+            VideoObservations(bad, config(), features)
+        bad = copy.deepcopy(rows)
+        for r in bad:
+            r.pop("frame_index")
+            r.pop("timestamp_seconds")
+        with self.assertRaisesRegex(ValueError, "explicit frame indices"):
+            VideoObservations(bad, config(), features)
+
+    def test_shipped_temporal_configs_are_numerically_stable_with_sgd_clipping(self):
+        root = Path(__file__).resolve().parents[1]
+        for name in ("gend_temporal_mean", "gend_cnn1d", "gend_tcn"):
+            cfg = Config.load(root/"configs"/(name+".json"))
+            self.assertEqual(cfg.learning_rate, .001)
+            self.assertEqual(cfg.gradient_clip_norm_per_tensor, 1.0)
+            engine = Engine(cfg)
+            torch.manual_seed(8)
+            x = torch.randn(2, 32, 1024)
+            for step in range(4):
+                before = copy.deepcopy(engine.detector.state_dict())
+                loss = engine.step(x, torch.ones(2))
+                self.assertTrue(np.isfinite(loss))
+                # With no momentum/weight decay, per-tensor update norm <= lr * clip_norm.
+                for key, value in engine.detector.state_dict().items():
+                    delta = torch.linalg.vector_norm(value - before[key])
+                    self.assertLessEqual(float(delta), .0011)
+            self.assertTrue(torch.isfinite(engine.predict(x)["genuine_score"]).all())
+
+    def test_three_variants_three_roles_video_scoring_manual_threshold_and_metrics(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            videos = [("tr0", "train", "real", 9), ("tr1", "train", "real", 8),
+                      ("val", "validation", "real", 8), ("valfake", "validation", "fake", 8),
+                      ("real", "test", "real", 8), ("fake", "test", "fake", 8)]
+            rows = []
+            for name, split, label, count in videos:
+                for t in range(count):
+                    rows.append(dict(sample_id=name+str(t), video_id=name, source_id=name, split=split,
+                                     label=label, feature_index=len(rows), frame_index=t, timestamp_seconds=t/16))
+            manifest, array, metadata = root/"manifest.csv", root/"features.npy", root/"metadata.json"
+            write_rows(manifest, rows)
+            np.save(str(array), np.random.RandomState(9).normal(0, .001, (len(rows), 1024)).astype(np.float32))
+            write_json(metadata, dict(feature_unit="frame", temporal_reduction="none", normalization="none",
+                                      dimension=1024, encoder_kind="finetuned_gend", checkpoint_sha256="synthetic",
+                                      manifest_sha256=sha256(manifest), features_sha256=sha256(array)))
+            fingerprints = []
+            for mode in ("mean", "cnn1d", "tcn"):
+                out = root/mode
+                result = train(config(mode), manifest, out, array, metadata)
+                self.assertEqual(result["updates"], 2)  # 4 clips -> batches of 3+1.
+                registered = json.loads((out/"registration.json").read_text(encoding="utf-8"))
+                fingerprints.append(registered["clip_membership_sha256"])
+                self.assertFalse(registered["gend_trainable"])
+                self.assertEqual(registered["coverage"]["train"]["dropped_frames"], 1)
+                self.assertEqual(registered["validation_fake_frames"], 8)
+                self.assertEqual(registered["coverage"]["validation"]["input_frames"], 8)
+                with (out/"history.csv").open(encoding="utf-8-sig", newline="") as stream:
+                    self.assertEqual(int(next(csv.DictReader(stream))["unique_observations_seen"]), 4)
+                predict(out/"best.pt", manifest, root/(mode+"_validation"), "validation", array, metadata)
+                decision = root/(mode+"_decision.json")
+                rule = set_threshold(root/(mode+"_validation")/"video_scores.csv", decision, threshold=0.0)
+                self.assertEqual(rule["score_unit"], "video")
+                scored = root/(mode+"_test")
+                video_scores = predict(out/"best.pt", manifest, scored, "test", array, metadata)
+                self.assertEqual(len(video_scores), 2)
+                with (scored/"clip_scores.csv").open(encoding="utf-8-sig", newline="") as stream:
+                    clips = list(csv.DictReader(stream))
+                for r in video_scores:
+                    self.assertEqual(r["genuine_score"], min(float(c["genuine_score"]) for c in clips if c["video_id"] == r["video_id"]))
+                metrics = evaluate(scored/"video_scores.csv", root/(mode+"_metrics"), decision)
+                self.assertEqual(metrics["score_unit"], "video")
+                self.assertEqual(metrics["video_observations"], 2)
+                with self.assertRaisesRegex(ValueError, "unit mismatch"):
+                    evaluate(scored/"clip_scores.csv", root/(mode+"_badmetrics"), decision)
+            self.assertEqual(len(set(fingerprints)), 1)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
+----------------------------------------------------------------------------------------------------
+文件结束：tests/test_video.py
+====================================================================================================
+
+15 验证脚本与测试源码
+原文件：E:\PhD\预训练分类头+贝叶斯网络\GenD_anomaly_detector+BNN\tests\test_reporting.py
+SHA256：09d15bf4f3f114206dd39b42cc4d8a51fd8bd020b9f990f1f91a508d0bb2e2d0
+----------------------------------------------------------------------------------------------------
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import numpy as np
+import torch
+from PIL import Image
+
+from leyva_bnn.data import read_manifest
+from leyva_bnn.metrics import evaluate, paper_rows
+from leyva_bnn.postprocess import degrade_image, validate_degradation
+from leyva_bnn.reporting import compare_results, plot_scores
+from leyva_bnn.workflows import extract, set_threshold, write_json, write_rows
+
+
+def score_rows(split="validation"):
+    return [dict(sample_id=str(i), video_id=str(i), source_id=str(i), split=split,
+                 label="real" if i < 2 else "fake", score_unit="video", dataset="SYNTHETIC",
+                 method="" if i < 2 else ("A" if i == 2 else "B"), genuine_score=v)
+            for i, v in enumerate([3.0, 2.0, 1.0, -1.0])]
+
+
+class ReportingTests(unittest.TestCase):
+    def test_only_three_roles_fake_validation_allowed_but_fake_training_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp)/"manifest.csv"
+            r = score_rows()[2]
+            write_rows(p, [r])
+            self.assertEqual(read_manifest(p)[0]["label"], "fake")
+            for split in ("dev", "calibration", "train"):
+                write_rows(p, [dict(r, split=split)])
+                with self.assertRaises(ValueError):
+                    read_manifest(p)
+
+    def test_manual_validation_threshold_and_threshold_free_map(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            validation, test = root/"validation.csv", root/"test.csv"
+            write_rows(validation, score_rows())
+            write_rows(test, score_rows("test"))
+            plotted = plot_scores(validation, root/"plots")
+            self.assertFalse(plotted["threshold_selected"])
+            for value in (0.0, 100.0):
+                rule = root/("threshold_"+str(value)+".json")
+                result = set_threshold(validation, rule, value, note="SYNTHETIC TEST ONLY")
+                self.assertEqual(result["labels_inspected"], ["fake", "real"])
+                stats = evaluate(test, root/("report_"+str(value)), rule)
+                self.assertEqual(stats["mAP"], 1.0)
+                self.assertNotIn("auroc_fake", stats)
+                self.assertTrue((root/("report_"+str(value))/"report.html").exists())
+                self.assertFalse((root/("report_"+str(value))/"diagnostics.json").exists())
+            with self.assertRaisesRegex(ValueError, "never test"):
+                set_threshold(test, root/"forbidden.json", 0.0)
+            with self.assertRaises(ValueError):
+                set_threshold(validation, root/"nan.json", float("nan"))
+            mixed = root/"mixed.csv"
+            write_rows(mixed, score_rows()+score_rows("test"))
+            with self.assertRaises(ValueError):
+                evaluate(mixed, root/"mixed_report")
+
+    def test_generator_rows_reuse_own_dataset_reals_and_missing_reals_rejected(self):
+        rows = score_rows("test")
+        table = paper_rows(rows, "TCN", .8)
+        self.assertEqual(len(table), 2)
+        self.assertTrue(all(r["Real"] == 2 and r["Fake"] == 1 and r["mAP"] == 1 for r in table))
+        rows[-1]["dataset"] = "OTHER"
+        with self.assertRaisesRegex(ValueError, "own real reference"):
+            paper_rows(rows)
+
+    def test_threshold_checkpoint_binding(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            validation_dir, test_dir = root/"validation", root/"test"
+            validation_dir.mkdir()
+            test_dir.mkdir()
+            write_rows(validation_dir/"scores.csv", score_rows())
+            write_rows(test_dir/"scores.csv", score_rows("test"))
+            write_json(validation_dir/"scoring.json", {"checkpoint_sha256": "A"})
+            write_json(test_dir/"scoring.json", {"checkpoint_sha256": "B"})
+            set_threshold(validation_dir/"scores.csv", root/"threshold.json", 0.0)
+            with self.assertRaisesRegex(ValueError, "different checkpoint"):
+                evaluate(test_dir/"scores.csv", root/"bad", root/"threshold.json")
+
+    def test_degradation_families_change_pixels_and_preserve_required_shapes(self):
+        image = Image.fromarray(np.random.RandomState(3).randint(0, 256, (32, 32, 3), dtype=np.uint8))
+        self.assertEqual(degrade_image(image, "resize", .25).size, (8, 8))
+        self.assertEqual(degrade_image(image, "resize", .5).size, (16, 16))
+        for kind, severity in (("blur", 1.5), ("jpeg", 20)):
+            other = degrade_image(image, kind, severity)
+            self.assertEqual(other.size, image.size)
+            self.assertFalse(np.array_equal(np.asarray(other), np.asarray(image)))
+        for kind, severity in (("none", 1), ("jpeg", 0), ("resize", 2), ("blur", -1)):
+            with self.assertRaises(ValueError):
+                validate_degradation(kind, severity)
+
+    def test_test_only_degradation_extraction_records_conditions_without_touching_train(self):
+        class FakeEncoder(torch.nn.Module):
+            def __init__(self, *args):
+                super().__init__()
+                self.provenance = {"encoder_kind": "finetuned_gend", "checkpoint_sha256": "synthetic"}
+            def preprocess(self, image):
+                return torch.tensor(np.asarray(image.resize((4, 4))).copy(), dtype=torch.float32).permute(2, 0, 1)
+            def forward(self, x, normalization):
+                return x.mean(dim=(1, 2, 3))[:, None].repeat(1, 1024)
+        with tempfile.TemporaryDirectory() as tmp, patch("leyva_bnn.gend.FineTunedGenD", FakeEncoder):
+            root = Path(tmp)
+            image = root/"image.png"
+            Image.new("RGB", (16, 16), "red").save(str(image))
+            rows = [dict(sample_id=s, video_id=s, source_id=s, split=s, label="real", path=str(image))
+                    for s in ("train", "validation", "test")]
+            manifest = root/"manifest.csv"
+            write_rows(manifest, rows)
+            with self.assertRaisesRegex(ValueError, "test images only"):
+                extract(manifest, "unused", root/"bad", degradation="resize", severity=.5)
+            info = extract(manifest, "unused", root/"features", split="test", degradation="resize", severity=.5)
+            self.assertEqual(info["samples"], 1)
+            output = read_manifest(root/"features"/"manifest.csv")
+            self.assertEqual(output[0]["condition"], "resize")
+            self.assertEqual(output[0]["split"], "test")
+            self.assertEqual(read_manifest(manifest)[0]["split"], "train")
+
+    def test_comparison_uses_measured_map_and_rejects_mixed_units(self):
+        from leyva_bnn.metrics import MAP_DEFINITION
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            table = paper_rows(score_rows("test"), "TCN", .8)
+            for r in table:
+                r.update(Condition="resize", Severity=.5)
+            path = root/"metrics.json"
+            write_json(path, {"mAP_definition": MAP_DEFINITION, "score_unit": "video", "per_synthesizer": table})
+            summary = compare_results([str(path)], root/"comparison")
+            self.assertEqual(summary["rows"], 2)
+            self.assertTrue((root/"comparison"/"postprocessing_mAP.png").exists())
+            second = root/"other.json"
+            write_json(second, {"mAP_definition": MAP_DEFINITION, "score_unit": "frame", "per_synthesizer": table})
+            with self.assertRaises(ValueError):
+                compare_results([str(path), str(second)], root/"bad")
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
+----------------------------------------------------------------------------------------------------
+文件结束：tests/test_reporting.py
+====================================================================================================
